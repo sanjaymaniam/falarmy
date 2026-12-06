@@ -4,10 +4,12 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.userPrefsDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -43,6 +45,48 @@ class UserPreferences(deviceProtectedContext: Context) {
 
     val activeMissionIndex: Flow<Int> = dataStore.data.map { prefs ->
         prefs[KEY_ACTIVE_MISSION_INDEX] ?: 0
+    }
+
+    suspend fun getActiveAlarmIdOnce(): Long? = activeAlarmId.first()
+
+    suspend fun getActiveMissionIndexOnce(): Int = activeMissionIndex.first()
+
+    suspend fun getForceSpeakerForAlarmsOnce(): Boolean = forceSpeakerForAlarms.first()
+
+    suspend fun setActiveAlarmState(alarmId: Long, missionIndex: Int = 0) {
+        dataStore.edit { prefs ->
+            prefs[KEY_ACTIVE_ALARM_ID] = alarmId
+            prefs[KEY_ACTIVE_MISSION_INDEX] = missionIndex
+        }
+    }
+
+    suspend fun setActiveMissionIndex(missionIndex: Int) {
+        dataStore.edit { prefs ->
+            prefs[KEY_ACTIVE_MISSION_INDEX] = missionIndex
+        }
+    }
+
+    suspend fun clearActiveAlarmState() {
+        dataStore.edit { prefs ->
+            prefs.remove(KEY_ACTIVE_ALARM_ID)
+            prefs.remove(KEY_ACTIVE_MISSION_INDEX)
+        }
+    }
+
+    suspend fun setUseDynamicColor(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_USE_DYNAMIC_COLOR] = enabled }
+    }
+
+    suspend fun setForceSpeakerForAlarms(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_FORCE_SPEAKER] = enabled }
+    }
+
+    suspend fun setShowMiniTimer(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_SHOW_MINI_TIMER] = enabled }
+    }
+
+    suspend fun setAutoStartPresets(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_AUTO_START_PRESETS] = enabled }
     }
 
     companion object {

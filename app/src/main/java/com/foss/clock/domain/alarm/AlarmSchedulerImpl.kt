@@ -1,0 +1,101 @@
+package com.foss.clock.domain.alarm
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import com.foss.clock.MainActivity
+import com.foss.clock.data.db.AlarmEntity
+import com.foss.clock.service.AlarmReceiver
+
+class AlarmSchedulerImpl(
+    private val context: Context
+) : AlarmScheduler {
+
+    private val alarmManager: AlarmManager =
+        context.getSystemService(AlarmManager::class.java)
+
+    override fun schedule(alarm: AlarmEntity, triggerAtMillis: Long) {
+        if (!alarm.isEnabled) {
+            cancel(alarm.id)
+            return
+        }
+
+        val showIntent = PendingIntent.getActivity(
+            context,
+            alarm.id.toInt(),
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val triggerIntent = buildAlarmPendingIntent(
+            alarmId = alarm.id,
+            isSnooze = false,
+            snoozeCount = 0
+        )
+
+        val info = AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent)
+        alarmManager.setAlarmClock(info, triggerIntent)
+    }
+
+    override fun scheduleSnooze(alarmId: Long, triggerAtMillis: Long, snoozeCount: Int) {
+        val showIntent = PendingIntent.getActivity(
+            context,
+            alarmId.toInt(),
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val triggerIntent = buildAlarmPendingIntent(
+            alarmId = alarmId,
+            isSnooze = true,
+            snoozeCount = snoozeCount
+        )
+
+        val info = AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent)
+        alarmManager.setAlarmClock(info, triggerIntent)
+    }
+
+    override fun rescheduleAll(alarms: List<AlarmEntity>) {
+        alarms.forEach { alarm ->
+            if (alarm.isEnabled) {
+                schedule(alarm)
+            } else {
+                cancel(alarm.id)
+            }
+        }
+    }
+
+    override fun cancel(alarmId: Long) {
+        val triggerIntent = buildAlarmPendingIntent(
+            alarmId = alarmId,
+            isSnooze = false,
+            snoozeCount = 0
+        )
+        alarmManager.cancel(triggerIntent)
+        triggerIntent.cancel()
+    }
+
+    private fun buildAlarmPendingIntent(
+        alarmId: Long,
+        isSnooze: Boolean,
+        snoozeCount: Int
+    ): PendingIntent {
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_FIRE_ALARM
+            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
+            putExtra(AlarmReceiver.EXTRA_IS_SNOOZE, isSnooze)
+            putExtra(AlarmReceiver.EXTRA_SNOOZE_COUNT, snoozeCount)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            alarmId.toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+}
