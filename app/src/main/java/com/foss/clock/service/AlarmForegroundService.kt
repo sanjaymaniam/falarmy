@@ -22,6 +22,8 @@ import android.os.VibratorManager
 import com.foss.clock.R
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
+import com.foss.clock.domain.mission.MissionConfig
+import com.foss.clock.domain.mission.MissionRunner
 import com.foss.clock.ui.ringing.AlarmActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +34,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -39,6 +42,8 @@ import kotlin.math.roundToInt
 data class RingingState(
     val isRinging: Boolean = false,
     val alarm: AlarmEntity? = null,
+    val missions: List<MissionConfig> = emptyList(),
+    val activeMissionIndex: Int = 0,
     val snoozeCount: Int = 0,
     val isAudioDucked: Boolean = false
 )
@@ -53,6 +58,7 @@ class AlarmForegroundService : Service() {
 
     private var mediaPlayer: MediaPlayer? = null
     private var rampJob: Job? = null
+    private var duckGraceJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
     private var originalAlarmVolume: Int? = null
@@ -77,6 +83,8 @@ class AlarmForegroundService : Service() {
             ACTION_SNOOZE_ALARM -> snoozeAlarm()
             ACTION_DUCK_AUDIO -> setAudioDucked(true)
             ACTION_RESTORE_AUDIO -> setAudioDucked(false)
+            ACTION_REPORT_INTERACTION -> reportMissionInteraction()
+            ACTION_ADVANCE_MISSION -> advanceMission()
         }
         return START_STICKY
     }
@@ -131,9 +139,12 @@ class AlarmForegroundService : Service() {
                 )
             )
 
+            val missions = MissionRunner.parseMissions(alarm.missionsJson)
             _ringingState.value = RingingState(
                 isRinging = true,
                 alarm = alarm,
+                missions = missions,
+                activeMissionIndex = existingMissionIndex.coerceIn(0, missions.size),
                 snoozeCount = snoozeCount,
                 isAudioDucked = false
             )
@@ -181,6 +192,32 @@ class AlarmForegroundService : Service() {
         _ringingState.value = _ringingState.value.copy(isAudioDucked = ducked)
         val vol = if (ducked) 0f else currentPlayerVolume
         mediaPlayer?.setVolume(vol, vol)
+    }
+
+    private fun reportMissionInteraction() {
+        setAudioDucked(true)
+        duckGraceJob?.cancel()
+        duckGraceJob = serviceScope.launch {
+            val container = (application as ClockApplication).container
+            val graceSeconds = container.userPreferences.muteGraceSeconds.first().coerceIn(5, 60)
+            delay(graceSeconds * 1000L)
+            setAudioDucked(false)
+        }
+    }
+
+    private fun advanceMission() {
+        serviceScope.launch {
+            val state = _ringingState.value
+            val nextIndex = state.activeMissionIndex + 1
+            val container = (application as ClockApplication).container
+            if (nextIndex >= state.missions.size) {
+                container.userPreferences.clearActiveAlarmState()
+                stopAlarmAndSelf()
+            } else {
+                container.userPreferences.setActiveMissionIndex(nextIndex)
+                _ringingState.value = state.copy(activeMissionIndex = nextIndex)
+            }
+        }
     }
 
     private fun overrideSystemVolume(volumePercent: Int) {
@@ -270,6 +307,8 @@ class AlarmForegroundService : Service() {
     private fun stopAudio() {
         rampJob?.cancel()
         rampJob = null
+        duckGraceJob?.cancel()
+        duckGraceJob = null
         mediaPlayer?.let { player ->
             runCatching {
                 if (player.isPlaying) player.stop()
@@ -396,6 +435,8 @@ class AlarmForegroundService : Service() {
         const val ACTION_SNOOZE_ALARM = "com.foss.clock.ACTION_SNOOZE_ALARM"
         const val ACTION_DUCK_AUDIO = "com.foss.clock.ACTION_DUCK_AUDIO"
         const val ACTION_RESTORE_AUDIO = "com.foss.clock.ACTION_RESTORE_AUDIO"
+        const val ACTION_REPORT_INTERACTION = "com.foss.clock.ACTION_REPORT_INTERACTION"
+        const val ACTION_ADVANCE_MISSION = "com.foss.clock.ACTION_ADVANCE_MISSION"
 
         private val _ringingState = MutableStateFlow(RingingState())
         val ringingState: StateFlow<RingingState> = _ringingState.asStateFlow()

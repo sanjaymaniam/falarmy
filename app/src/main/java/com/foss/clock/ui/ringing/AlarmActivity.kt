@@ -8,6 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,16 +33,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
+import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.service.AlarmForegroundService
 import com.foss.clock.service.RingingState
 import com.foss.clock.ui.theme.FalarmyTheme
+import com.foss.clock.ui.theme.PixelHaptics
 import com.foss.clock.ui.theme.SurfaceElevated
 import com.foss.clock.ui.theme.TrueBlack
 import java.time.LocalTime
@@ -48,7 +51,7 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 
 /**
- * Full-screen lock-screen activity for ringing alarms.
+ * Full-screen lock-screen activity for ringing alarms and active missions.
  * Intercepts hardware volume keys so alarms cannot be silenced accidentally.
  */
 class AlarmActivity : ComponentActivity() {
@@ -88,8 +91,9 @@ class AlarmActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = TrueBlack
                 ) {
-                    AlarmRingingScreen(
+                    AlarmRingingRoot(
                         state = ringingState,
+                        haptics = haptics,
                         onSnooze = {
                             haptics.buttonClick()
                             AlarmForegroundService.sendAction(
@@ -102,6 +106,18 @@ class AlarmActivity : ComponentActivity() {
                             AlarmForegroundService.sendAction(
                                 this@AlarmActivity,
                                 AlarmForegroundService.ACTION_DISMISS_ALARM
+                            )
+                        },
+                        onInteraction = {
+                            AlarmForegroundService.sendAction(
+                                this@AlarmActivity,
+                                AlarmForegroundService.ACTION_REPORT_INTERACTION
+                            )
+                        },
+                        onMissionComplete = {
+                            AlarmForegroundService.sendAction(
+                                this@AlarmActivity,
+                                AlarmForegroundService.ACTION_ADVANCE_MISSION
                             )
                         }
                     )
@@ -131,10 +147,118 @@ class AlarmActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AlarmRingingScreen(
+private fun AlarmRingingRoot(
     state: RingingState,
+    haptics: PixelHaptics,
     onSnooze: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onInteraction: () -> Unit,
+    onMissionComplete: () -> Unit
+) {
+    val hasMissions = state.missions.isNotEmpty()
+    var inMissionFlow by remember(state.alarm?.id) {
+        mutableStateOf(state.activeMissionIndex > 0)
+    }
+    var showEscapeHatch by remember { mutableStateOf(false) }
+
+    if (!hasMissions || !inMissionFlow) {
+        AlarmRingingIdleView(
+            state = state,
+            hasMissions = hasMissions,
+            onSnooze = onSnooze,
+            onPrimaryAction = {
+                if (hasMissions) {
+                    haptics.buttonClick()
+                    onInteraction()
+                    inMissionFlow = true
+                } else {
+                    onDismiss()
+                }
+            }
+        )
+        return
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (showEscapeHatch) {
+            EscapeHatchScreen(
+                haptics = haptics,
+                onInteraction = onInteraction,
+                onBack = { showEscapeHatch = false },
+                onEscapeSuccess = onDismiss
+            )
+            return
+        }
+
+        val currentIndex = state.activeMissionIndex.coerceIn(0, (state.missions.size - 1).coerceAtLeast(0))
+        val currentMission = state.missions.getOrNull(currentIndex)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Mission ${currentIndex + 1} of ${state.missions.size}",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            if (state.isAudioDucked) {
+                Text(
+                    text = "Audio muted",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color(0xFF8A8A96)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Box(modifier = Modifier.weight(1f)) {
+            when (currentMission) {
+                is MissionConfig.Math -> MathMissionScreen(
+                    config = currentMission,
+                    haptics = haptics,
+                    onInteraction = onInteraction,
+                    onMissionComplete = onMissionComplete
+                )
+                is MissionConfig.StepCount -> StepMissionScreen(
+                    config = currentMission,
+                    haptics = haptics,
+                    onInteraction = onInteraction,
+                    onMissionComplete = onMissionComplete
+                )
+                is MissionConfig.Nfc -> {
+                    // Phase 3 will render NfcMissionScreen here
+                    onMissionComplete()
+                }
+                null -> Unit
+            }
+        }
+
+        TextButton(onClick = { showEscapeHatch = true }) {
+            Text(
+                text = "Can't complete mission?",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFF6E6E78)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AlarmRingingIdleView(
+    state: RingingState,
+    hasMissions: Boolean,
+    onSnooze: () -> Unit,
+    onPrimaryAction: () -> Unit
 ) {
     var currentTime by remember { mutableStateOf(LocalTime.now()) }
     LaunchedEffect(Unit) {
@@ -200,7 +324,7 @@ private fun AlarmRingingScreen(
             }
 
             Button(
-                onClick = onDismiss,
+                onClick = onPrimaryAction,
                 modifier = Modifier
                     .weight(1f)
                     .height(60.dp),
@@ -211,7 +335,7 @@ private fun AlarmRingingScreen(
                 )
             ) {
                 Text(
-                    text = "Dismiss",
+                    text = if (hasMissions) "Start Mission" else "Dismiss",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )

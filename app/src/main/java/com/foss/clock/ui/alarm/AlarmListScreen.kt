@@ -1,5 +1,6 @@
 package com.foss.clock.ui.alarm
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,7 +32,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,6 +49,8 @@ import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
 import com.foss.clock.domain.alarm.PreflightChecker
 import com.foss.clock.domain.alarm.PreflightStatus
+import com.foss.clock.domain.mission.MissionConfig
+import com.foss.clock.domain.mission.MissionRunner
 import com.foss.clock.ui.theme.DestructiveRed
 import com.foss.clock.ui.theme.SurfaceCard
 import com.foss.clock.ui.theme.SurfaceElevated
@@ -65,6 +71,9 @@ fun AlarmListScreen(
     val alarms by alarmDao.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
 
+    var showEditor by remember { mutableStateOf(false) }
+    var editingAlarm by remember { mutableStateOf<AlarmEntity?>(null) }
+
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text("Alarm", fontWeight = FontWeight.SemiBold) },
@@ -76,17 +85,8 @@ fun AlarmListScreen(
                 IconButton(
                     onClick = {
                         container.haptics.buttonClick()
-                        scope.launch {
-                            val now = LocalTime.now().plusMinutes(1)
-                            val newAlarm = AlarmEntity(
-                                hour = now.hour,
-                                minute = now.minute,
-                                label = "Morning Alarm",
-                                isEnabled = true
-                            )
-                            val id = alarmDao.upsert(newAlarm)
-                            container.alarmScheduler.schedule(newAlarm.copy(id = id))
-                        }
+                        editingAlarm = null
+                        showEditor = true
                     }
                 ) {
                     Icon(
@@ -157,7 +157,7 @@ fun AlarmListScreen(
             if (alarms.isEmpty()) {
                 item(key = "empty_state") {
                     Text(
-                        text = "No alarms yet. Tap + to add one or run a 5s test alarm.",
+                        text = "No alarms yet. Tap + to create an alarm with Math or Step Count missions.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color(0xFF9A9AA6),
                         modifier = Modifier.padding(vertical = 24.dp)
@@ -167,6 +167,11 @@ fun AlarmListScreen(
                 items(alarms, key = { it.id }) { alarm ->
                     AlarmCard(
                         alarm = alarm,
+                        onClick = {
+                            container.haptics.buttonClick()
+                            editingAlarm = alarm
+                            showEditor = true
+                        },
                         onToggle = { enabled ->
                             container.haptics.buttonClick()
                             scope.launch {
@@ -192,6 +197,22 @@ fun AlarmListScreen(
 
             item { Spacer(modifier = Modifier.height(16.dp)) }
         }
+    }
+
+    if (showEditor) {
+        AlarmEditorSheet(
+            initialAlarm = editingAlarm,
+            haptics = container.haptics,
+            onDismiss = { showEditor = false },
+            onSave = { saved ->
+                showEditor = false
+                scope.launch {
+                    val id = alarmDao.upsert(saved)
+                    val resolved = if (saved.id == 0L) saved.copy(id = id) else saved
+                    container.alarmScheduler.schedule(resolved)
+                }
+            }
+        )
     }
 }
 
@@ -275,13 +296,21 @@ private fun PreflightBanner(
 @Composable
 private fun AlarmCard(
     alarm: AlarmEntity,
+    onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit
 ) {
+    val missions = remember(alarm.missionsJson) { MissionRunner.parseMissions(alarm.missionsJson) }
+    val repeatSummary = remember(alarm.repeatDaysBitmask, alarm.skipNextOccurrence) {
+        formatRepeatSummary(alarm.repeatDaysBitmask, alarm.skipNextOccurrence)
+    }
+
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = SurfaceCard),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier
@@ -300,11 +329,31 @@ private fun AlarmCard(
                         fontFeatureSettings = "tnum"
                     )
                 )
-                if (alarm.label.isNotBlank()) {
+                val subtitle = buildString {
+                    append(repeatSummary)
+                    if (alarm.label.isNotBlank()) {
+                        append(" · ")
+                        append(alarm.label)
+                    }
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFB8B8C2)
+                )
+                if (missions.isNotEmpty()) {
+                    val missionSummary = missions.joinToString(" → ") { m ->
+                        when (m) {
+                            is MissionConfig.Math -> "Math (${m.problemCount})"
+                            is MissionConfig.StepCount -> "${m.targetSteps} Steps"
+                            is MissionConfig.Nfc -> "NFC"
+                        }
+                    }
                     Text(
-                        text = alarm.label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFB8B8C2)
+                        text = missionSummary,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
@@ -324,4 +373,13 @@ private fun AlarmCard(
             }
         }
     }
+}
+
+private fun formatRepeatSummary(bitmask: Int, skipNext: Boolean): String {
+    if (bitmask == 0) return "One-time"
+    if (bitmask == 0b1111111) return if (skipNext) "Every day (Skip next)" else "Every day"
+    val names = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    val active = names.filterIndexed { index, _ -> (bitmask and (1 shl index)) != 0 }
+    val base = active.joinToString(", ")
+    return if (skipNext) "$base (Skip next)" else base
 }
