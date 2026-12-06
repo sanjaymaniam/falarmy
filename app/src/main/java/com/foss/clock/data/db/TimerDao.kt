@@ -11,6 +11,9 @@ interface TimerDao {
     @Query("SELECT * FROM timer_presets ORDER BY sortOrder ASC, id ASC")
     fun observePresets(): Flow<List<TimerPresetEntity>>
 
+    @Query("SELECT COUNT(*) FROM timer_presets")
+    suspend fun getPresetCount(): Int
+
     @Upsert
     suspend fun upsertPreset(preset: TimerPresetEntity): Long
 
@@ -20,6 +23,9 @@ interface TimerDao {
     @Query("SELECT * FROM active_timers ORDER BY id ASC")
     fun observeActiveTimers(): Flow<List<ActiveTimerEntity>>
 
+    @Query("SELECT * FROM active_timers ORDER BY id ASC")
+    suspend fun getAllActiveTimers(): List<ActiveTimerEntity>
+
     @Query("SELECT * FROM active_timers WHERE id = :id")
     suspend fun getActiveTimer(id: Long): ActiveTimerEntity?
 
@@ -28,4 +34,7 @@ interface TimerDao {
 
     @Delete
     suspend fun deleteActiveTimer(timer: ActiveTimerEntity)
+
+    @Query("DELETE FROM active_timers WHERE id = :id")
+    suspend fun deleteActiveTimerById(id: Long)
 }

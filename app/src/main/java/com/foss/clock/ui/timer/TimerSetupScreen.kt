@@ -1,0 +1,413 @@
+package com.foss.clock.ui.timer
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.foss.clock.data.db.TimerPresetEntity
+import com.foss.clock.domain.timer.TimerEngine
+import com.foss.clock.ui.theme.DimmedDigit
+import com.foss.clock.ui.theme.PixelHaptics
+import com.foss.clock.ui.theme.SurfaceCard
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun TimerSetupScreen(
+    presets: List<TimerPresetEntity>,
+    autoStartPresets: Boolean,
+    haptics: PixelHaptics,
+    onStartTimer: (durationMillis: Long, label: String) -> Unit,
+    onEditPreset: (TimerPresetEntity) -> Unit,
+    onDeletePreset: (TimerPresetEntity) -> Unit,
+    onCancelAddMode: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    var hours by remember { mutableIntStateOf(0) }
+    var minutes by remember { mutableIntStateOf(10) }
+    var seconds by remember { mutableIntStateOf(0) }
+    var showDirectEntry by remember { mutableStateOf(false) }
+    var longPressedPreset by remember { mutableStateOf<TimerPresetEntity?>(null) }
+
+    val totalMillis = ((hours * 3600L) + (minutes * 60L) + seconds) * 1000L
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // 3-Column Infinite Wheel Picker
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Text("Hours", style = MaterialTheme.typography.labelMedium, color = Color(0xFF8A8A96), modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
+                Spacer(modifier = Modifier.width(16.dp))
+                Text("Minutes", style = MaterialTheme.typography.labelMedium, color = Color(0xFF8A8A96), modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
+                Spacer(modifier = Modifier.width(16.dp))
+                Text("Seconds", style = MaterialTheme.typography.labelMedium, color = Color(0xFF8A8A96), modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                WheelColumn(
+                    value = hours,
+                    rangeSize = 100,
+                    haptics = haptics,
+                    onValueChange = { hours = it },
+                    onCenterClick = { showDirectEntry = true }
+                )
+                Text(
+                    text = ":",
+                    style = TextStyle(fontSize = 42.sp, fontWeight = FontWeight.Bold, color = Color.White),
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+                WheelColumn(
+                    value = minutes,
+                    rangeSize = 60,
+                    haptics = haptics,
+                    onValueChange = { minutes = it },
+                    onCenterClick = { showDirectEntry = true }
+                )
+                Text(
+                    text = ":",
+                    style = TextStyle(fontSize = 42.sp, fontWeight = FontWeight.Bold, color = Color.White),
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+                WheelColumn(
+                    value = seconds,
+                    rangeSize = 60,
+                    haptics = haptics,
+                    onValueChange = { seconds = it },
+                    onCenterClick = { showDirectEntry = true }
+                )
+            }
+        }
+
+        // Circular Preset Chips (84dp diameter)
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+            contentPadding = PaddingValues(horizontal = 8.dp)
+        ) {
+            items(presets, key = { it.id }) { preset ->
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(CircleShape)
+                        .background(SurfaceCard)
+                        .combinedClickable(
+                            onClick = {
+                                haptics.buttonClick()
+                                val totalSec = (preset.durationMillis / 1000L).toInt()
+                                hours = (totalSec / 3600).coerceIn(0, 99)
+                                minutes = (totalSec % 3600) / 60
+                                seconds = totalSec % 60
+                                if (autoStartPresets && preset.durationMillis > 0L) {
+                                    onStartTimer(preset.durationMillis, preset.label)
+                                }
+                            },
+                            onLongClick = {
+                                haptics.buttonClick()
+                                longPressedPreset = preset
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 6.dp)
+                    ) {
+                        if (preset.label.isNotBlank()) {
+                            Text(
+                                text = preset.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = TimerEngine.formatFullHms(preset.durationMillis),
+                            style = TextStyle(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                fontFeatureSettings = "tnum"
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        // Start Pill Button (+ optional Cancel when adding a second timer)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+        ) {
+            if (onCancelAddMode != null) {
+                Button(
+                    onClick = onCancelAddMode,
+                    modifier = Modifier
+                        .width(120.dp)
+                        .height(56.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SurfaceCard,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Cancel", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+
+            Button(
+                onClick = {
+                    haptics.buttonClick()
+                    onStartTimer(totalMillis, "")
+                },
+                enabled = totalMillis > 0L,
+                modifier = Modifier
+                    .width(160.dp)
+                    .height(56.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Text(
+                    text = "Start",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+
+    if (showDirectEntry) {
+        DirectTimeEntryDialog(
+            initialHours = hours,
+            initialMinutes = minutes,
+            initialSeconds = seconds,
+            onDismiss = { showDirectEntry = false },
+            onConfirm = { h, m, s ->
+                hours = h
+                minutes = m
+                seconds = s
+                showDirectEntry = false
+            }
+        )
+    }
+
+    longPressedPreset?.let { preset ->
+        AlertDialog(
+            onDismissRequest = { longPressedPreset = null },
+            title = { Text(preset.label.ifBlank { TimerEngine.formatFullHms(preset.durationMillis) }) },
+            text = { Text("Edit or delete this preset timer?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        longPressedPreset = null
+                        onEditPreset(preset)
+                    }
+                ) { Text("Edit") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        longPressedPreset = null
+                        onDeletePreset(preset)
+                    }
+                ) { Text("Delete") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun WheelColumn(
+    value: Int,
+    rangeSize: Int,
+    haptics: PixelHaptics,
+    onValueChange: (Int) -> Unit,
+    onCenterClick: () -> Unit
+) {
+    val itemHeightDp = 64.dp
+    val totalVirtualItems = rangeSize * 1000
+    val middleBase = (totalVirtualItems / 2) - ((totalVirtualItems / 2) % rangeSize)
+
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = middleBase + value)
+    val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+    val scope = rememberCoroutineScope()
+
+    // Sync external value changes (e.g. preset tap)
+    LaunchedEffect(value) {
+        val currentMod = listState.firstVisibleItemIndex % rangeSize
+        if (currentMod != value) {
+            val target = listState.firstVisibleItemIndex - currentMod + value
+            scope.launch { listState.scrollToItem(target) }
+        }
+    }
+
+    val centerIndex by remember {
+        derivedStateOf {
+            // Item at index + 1 is the center of the 3-row viewport
+            listState.firstVisibleItemIndex + 1
+        }
+    }
+
+    var lastTickValue by remember { mutableIntStateOf(value) }
+    LaunchedEffect(centerIndex) {
+        val snappedValue = centerIndex % rangeSize
+        if (snappedValue != lastTickValue) {
+            lastTickValue = snappedValue
+            haptics.wheelTick()
+            onValueChange(snappedValue)
+        }
+    }
+
+    LazyColumn(
+        state = listState,
+        flingBehavior = flingBehavior,
+        modifier = Modifier
+            .width(88.dp)
+            .height(itemHeightDp * 3),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        items(totalVirtualItems) { index ->
+            val digit = index % rangeSize
+            val isCenter = index == centerIndex
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(itemHeightDp)
+                    .clickable(enabled = isCenter, onClick = onCenterClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = String.format("%02d", digit),
+                    style = TextStyle(
+                        fontSize = if (isCenter) 48.sp else 34.sp,
+                        fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isCenter) Color.White else DimmedDigit,
+                        fontFeatureSettings = "tnum"
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DirectTimeEntryDialog(
+    initialHours: Int,
+    initialMinutes: Int,
+    initialSeconds: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int, Int, Int) -> Unit
+) {
+    var hText by remember { mutableStateOf(initialHours.toString()) }
+    var mText by remember { mutableStateOf(initialMinutes.toString()) }
+    var sText by remember { mutableStateOf(initialSeconds.toString()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Enter Duration") },
+        text = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = hText,
+                    onValueChange = { if (it.length <= 2) hText = it.filter(Char::isDigit) },
+                    label = { Text("H") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = mText,
+                    onValueChange = { if (it.length <= 2) mText = it.filter(Char::isDigit) },
+                    label = { Text("M") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = sText,
+                    onValueChange = { if (it.length <= 2) sText = it.filter(Char::isDigit) },
+                    label = { Text("S") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val h = (hText.toIntOrNull() ?: 0).coerceIn(0, 99)
+                    val m = (mText.toIntOrNull() ?: 0).coerceIn(0, 59)
+                    val s = (sText.toIntOrNull() ?: 0).coerceIn(0, 59)
+                    onConfirm(h, m, s)
+                }
+            ) { Text("Set") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}

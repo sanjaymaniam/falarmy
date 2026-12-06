@@ -84,6 +84,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".service.TimerReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".service.BootReceiver"
             android:directBootAware="true"
             android:exported="true">

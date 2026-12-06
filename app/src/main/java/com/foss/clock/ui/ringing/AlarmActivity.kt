@@ -1,6 +1,7 @@
 package com.foss.clock.ui.ringing
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -40,8 +41,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.domain.mission.MissionConfig
+import com.foss.clock.domain.timer.TimerEngine
 import com.foss.clock.service.AlarmForegroundService
 import com.foss.clock.service.RingingState
+import com.foss.clock.service.TimerExpiredState
+import com.foss.clock.service.TimerForegroundService
 import com.foss.clock.ui.theme.FalarmyTheme
 import com.foss.clock.ui.theme.PixelHaptics
 import com.foss.clock.ui.theme.SurfaceElevated
@@ -76,12 +80,14 @@ class AlarmActivity : ComponentActivity() {
                 .collectAsStateWithLifecycle(initialValue = true)
 
             val ringingState by AlarmForegroundService.ringingState.collectAsStateWithLifecycle()
+            val timerExpiredState by TimerForegroundService.expiredState.collectAsStateWithLifecycle()
 
-            var sawRinging by remember { mutableStateOf(false) }
-            LaunchedEffect(ringingState.isRinging) {
-                if (ringingState.isRinging) {
-                    sawRinging = true
-                } else if (sawRinging) {
+            var sawActive by remember { mutableStateOf(false) }
+            val isAnyActive = ringingState.isRinging || timerExpiredState.isExpired
+            LaunchedEffect(isAnyActive) {
+                if (isAnyActive) {
+                    sawActive = true
+                } else if (sawActive) {
                     finish()
                 }
             }
@@ -91,36 +97,56 @@ class AlarmActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = TrueBlack
                 ) {
-                    AlarmRingingRoot(
-                        state = ringingState,
-                        haptics = haptics,
-                        onSnooze = {
-                            haptics.buttonClick()
-                            AlarmForegroundService.sendAction(
-                                this@AlarmActivity,
-                                AlarmForegroundService.ACTION_SNOOZE_ALARM
-                            )
-                        },
-                        onDismiss = {
-                            haptics.missionComplete()
-                            AlarmForegroundService.sendAction(
-                                this@AlarmActivity,
-                                AlarmForegroundService.ACTION_DISMISS_ALARM
-                            )
-                        },
-                        onInteraction = {
-                            AlarmForegroundService.sendAction(
-                                this@AlarmActivity,
-                                AlarmForegroundService.ACTION_REPORT_INTERACTION
-                            )
-                        },
-                        onMissionComplete = {
-                            AlarmForegroundService.sendAction(
-                                this@AlarmActivity,
-                                AlarmForegroundService.ACTION_ADVANCE_MISSION
-                            )
-                        }
-                    )
+                    if (ringingState.isRinging) {
+                        AlarmRingingRoot(
+                            state = ringingState,
+                            haptics = haptics,
+                            onSnooze = {
+                                haptics.buttonClick()
+                                AlarmForegroundService.sendAction(
+                                    this@AlarmActivity,
+                                    AlarmForegroundService.ACTION_SNOOZE_ALARM
+                                )
+                            },
+                            onDismiss = {
+                                haptics.missionComplete()
+                                AlarmForegroundService.sendAction(
+                                    this@AlarmActivity,
+                                    AlarmForegroundService.ACTION_DISMISS_ALARM
+                                )
+                            },
+                            onInteraction = {
+                                AlarmForegroundService.sendAction(
+                                    this@AlarmActivity,
+                                    AlarmForegroundService.ACTION_REPORT_INTERACTION
+                                )
+                            },
+                            onMissionComplete = {
+                                AlarmForegroundService.sendAction(
+                                    this@AlarmActivity,
+                                    AlarmForegroundService.ACTION_ADVANCE_MISSION
+                                )
+                            }
+                        )
+                    } else if (timerExpiredState.isExpired) {
+                        TimerExpiredScreen(
+                            state = timerExpiredState,
+                            onDismiss = {
+                                haptics.missionComplete()
+                                TimerForegroundService.sendTimerAction(
+                                    this@AlarmActivity,
+                                    TimerForegroundService.ACTION_DISMISS_EXPIRED
+                                )
+                            },
+                            onRestart = {
+                                haptics.buttonClick()
+                                TimerForegroundService.sendTimerAction(
+                                    this@AlarmActivity,
+                                    TimerForegroundService.ACTION_RESTART_EXPIRED
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -144,6 +170,94 @@ class AlarmActivity : ComponentActivity() {
         keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
             keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
             keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
+}
+
+@Composable
+private fun TimerExpiredScreen(
+    state: TimerExpiredState,
+    onDismiss: () -> Unit,
+    onRestart: () -> Unit
+) {
+    var overrunMillis by remember(state.expiredAtElapsedRealtime) { mutableStateOf(0L) }
+    LaunchedEffect(state.expiredAtElapsedRealtime) {
+        while (true) {
+            overrunMillis = (SystemClock.elapsedRealtime() - state.expiredAtElapsedRealtime)
+                .coerceAtLeast(0L)
+            delay(250L)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = state.label.ifBlank { "Timer" },
+                style = MaterialTheme.typography.headlineSmall,
+                color = Color(0xFFB8B8C2)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = TimerEngine.formatOverrun(overrunMillis),
+                style = TextStyle(
+                    fontSize = 68.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    fontFeatureSettings = "tnum"
+                )
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Time's up",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Button(
+                onClick = onRestart,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(60.dp),
+                shape = RoundedCornerShape(30.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SurfaceElevated,
+                    contentColor = Color.White
+                )
+            ) {
+                Text("Restart", style = MaterialTheme.typography.titleMedium)
+            }
+
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(60.dp),
+                shape = RoundedCornerShape(30.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Text(
+                    text = "Dismiss",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
 }
 
 @Composable
