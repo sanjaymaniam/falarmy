@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
@@ -23,6 +24,7 @@ import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.ActiveTimerEntity
 import com.foss.clock.domain.timer.TimerEngine
 import com.foss.clock.ui.ringing.AlarmActivity
+import com.foss.clock.ui.timer.MiniTimerOverlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,6 +34,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -54,6 +57,19 @@ class TimerForegroundService : Service() {
     private var tickerJob: Job? = null
     private var mediaPlayer: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var miniOverlayDismissedByUser: Boolean = false
+
+    private val miniTimerOverlay by lazy {
+        MiniTimerOverlay(
+            context = this,
+            onTogglePauseResume = { timerId, isRunning ->
+                if (isRunning) pauseTimer(timerId) else resumeTimer(timerId)
+            },
+            onClose = {
+                miniOverlayDismissedByUser = true
+            }
+        )
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -61,7 +77,12 @@ class TimerForegroundService : Service() {
         ensureChannels()
         startForeground(
             NOTIFICATION_ID,
-            buildOngoingNotification("Timer running", null),
+            buildOngoingNotification(
+                timer = null,
+                remainingMillis = 0L,
+                title = "Timer running",
+                body = null
+            ),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         )
 
@@ -107,6 +128,7 @@ class TimerForegroundService : Service() {
     }
 
     private fun startNewTimer(durationMillis: Long, label: String) {
+        miniOverlayDismissedByUser = false
         serviceScope.launch {
             val timerDao = (application as ClockApplication).container.database.timerDao()
             val endElapsed = SystemClock.elapsedRealtime() + durationMillis
@@ -259,11 +281,13 @@ class TimerForegroundService : Service() {
     private fun ensureTickerRunning() {
         if (tickerJob?.isActive == true) return
         tickerJob = serviceScope.launch {
-            val timerDao = (application as ClockApplication).container.database.timerDao()
+            val container = (application as ClockApplication).container
+            val timerDao = container.database.timerDao()
             val nm = getSystemService(NotificationManager::class.java)
             while (isActive) {
                 val timers = timerDao.getAllActiveTimers()
                 if (timers.isEmpty() && !_expiredState.value.isExpired) {
+                    miniTimerOverlay.dismiss()
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                     break
@@ -275,6 +299,7 @@ class TimerForegroundService : Service() {
                     val rem = TimerEngine.computeRemainingMillis(primary, nowElapsed)
                     if (primary.isRunning && rem == 0L) {
                         TimerEngine.cancelExactWakeup(this@TimerForegroundService, primary.id)
+                        miniTimerOverlay.dismiss()
                         handleTimerExpired(primary.id)
                     } else {
                         val title = primary.label.ifBlank { "Timer" }
@@ -283,8 +308,25 @@ class TimerForegroundService : Service() {
                         } else {
                             "${TimerEngine.formatDuration(rem)} (Paused)"
                         }
-                        nm.notify(NOTIFICATION_ID, buildOngoingNotification(title, text))
+                        nm.notify(
+                            NOTIFICATION_ID,
+                            buildOngoingNotification(primary, rem, title, text)
+                        )
+
+                        val showMini = container.userPreferences.showMiniTimer.first()
+                        if (showMini && !isAppInForeground && !miniOverlayDismissedByUser) {
+                            miniTimerOverlay.showOrUpdate(
+                                timerId = primary.id,
+                                remainingMillis = rem,
+                                totalDurationMillis = primary.totalDurationMillis,
+                                isRunning = primary.isRunning
+                            )
+                        } else {
+                            miniTimerOverlay.dismiss()
+                        }
                     }
+                } else {
+                    miniTimerOverlay.dismiss()
                 }
                 delay(500L)
             }
@@ -349,24 +391,68 @@ class TimerForegroundService : Service() {
         }
     }
 
-    private fun buildOngoingNotification(title: String, body: String?): Notification {
+    private fun buildOngoingNotification(
+        timer: ActiveTimerEntity?,
+        remainingMillis: Long,
+        title: String,
+        body: String?
+    ): Notification {
         val openAppIntent = PendingIntent.getActivity(
             this,
             0,
             Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(MainActivity.EXTRA_INITIAL_TAB, 1)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        return Notification.Builder(this, CHANNEL_ID)
+        val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_alarm)
             .setContentTitle(title)
             .setContentText(body ?: "")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openAppIntent)
-            .build()
+
+        if (timer != null) {
+            val toggleAction = if (timer.isRunning) ACTION_PAUSE_TIMER else ACTION_RESUME_TIMER
+            val toggleLabel = if (timer.isRunning) "Pause" else "Resume"
+            val togglePi = PendingIntent.getService(
+                this,
+                1,
+                Intent(this, TimerForegroundService::class.java).apply {
+                    action = toggleAction
+                    putExtra(TimerReceiver.EXTRA_TIMER_ID, timer.id)
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val deletePi = PendingIntent.getService(
+                this,
+                2,
+                Intent(this, TimerForegroundService::class.java).apply {
+                    action = ACTION_DELETE_TIMER
+                    putExtra(TimerReceiver.EXTRA_TIMER_ID, timer.id)
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            builder.addAction(Notification.Action.Builder(null, toggleLabel, togglePi).build())
+            builder.addAction(Notification.Action.Builder(null, "Delete", deletePi).build())
+
+            // Android 16 (API 36) Live Update Notification.ProgressStyle
+            if (Build.VERSION.SDK_INT >= 36 && timer.totalDurationMillis > 0L) {
+                val max = timer.totalDurationMillis.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                val elapsed = (timer.totalDurationMillis - remainingMillis).coerceIn(0L, max.toLong()).toInt()
+                val progressStyle = Notification.ProgressStyle()
+                    .setProgress(elapsed)
+                    .setStyledByProgress(true)
+                builder.setStyle(progressStyle)
+                builder.setRequestPromotedOngoing(true)
+            }
+        }
+
+        return builder.build()
     }
 
     private fun ensureChannels() {
@@ -387,6 +473,7 @@ class TimerForegroundService : Service() {
 
     override fun onDestroy() {
         tickerJob?.cancel()
+        miniTimerOverlay.dismiss()
         stopExpiredAlert()
         serviceScope.cancel()
         super.onDestroy()
@@ -409,6 +496,9 @@ class TimerForegroundService : Service() {
         const val EXTRA_DURATION_MILLIS = "extra_duration_millis"
         const val EXTRA_LABEL = "extra_label"
         const val EXTRA_TIMER_MODE = "extra_timer_mode"
+
+        @Volatile
+        var isAppInForeground: Boolean = false
 
         private val _expiredState = MutableStateFlow(TimerExpiredState())
         val expiredState: StateFlow<TimerExpiredState> = _expiredState.asStateFlow()

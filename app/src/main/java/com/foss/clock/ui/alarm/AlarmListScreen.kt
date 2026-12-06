@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
@@ -63,6 +64,7 @@ import kotlinx.coroutines.launch
 fun AlarmListScreen(
     preflightStatus: PreflightStatus,
     onRequestPostNotifications: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -92,6 +94,13 @@ fun AlarmListScreen(
                     Icon(
                         imageVector = Icons.Outlined.Add,
                         contentDescription = "Add alarm",
+                        tint = Color.White
+                    )
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(
+                        imageVector = Icons.Outlined.MoreVert,
+                        contentDescription = "Settings",
                         tint = Color.White
                     )
                 }

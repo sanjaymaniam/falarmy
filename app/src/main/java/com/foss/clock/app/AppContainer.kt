@@ -1,6 +1,7 @@
 package com.foss.clock.app
 
 import android.content.Context
+import com.foss.clock.data.backup.BackupManager
 import com.foss.clock.data.db.ClockDatabase
 import com.foss.clock.data.prefs.UserPreferences
 import com.foss.clock.domain.alarm.AlarmScheduler
@@ -33,5 +34,9 @@ class AppContainer(context: Context) {
 
     val presetManager: PresetManager by lazy {
         PresetManager(database.timerDao())
+    }
+
+    val backupManager: BackupManager by lazy {
+        BackupManager(database, userPreferences, alarmScheduler)
     }
 }

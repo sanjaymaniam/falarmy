@@ -89,6 +89,10 @@ class UserPreferences(deviceProtectedContext: Context) {
         dataStore.edit { prefs -> prefs[KEY_AUTO_START_PRESETS] = enabled }
     }
 
+    suspend fun setMuteGraceSeconds(seconds: Int) {
+        dataStore.edit { prefs -> prefs[KEY_MUTE_GRACE_SECONDS] = seconds.coerceIn(5, 60) }
+    }
+
     companion object {
         val KEY_USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
         val KEY_FORCE_SPEAKER = booleanPreferencesKey("force_speaker_for_alarms")

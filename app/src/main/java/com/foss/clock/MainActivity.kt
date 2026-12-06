@@ -30,7 +30,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.domain.alarm.PreflightChecker
+import com.foss.clock.service.TimerForegroundService
 import com.foss.clock.ui.alarm.AlarmListScreen
+import com.foss.clock.ui.settings.SettingsSheet
 import com.foss.clock.ui.theme.FalarmyTheme
 import com.foss.clock.ui.theme.TrueBlack
 import com.foss.clock.ui.timer.TimerScreen
@@ -43,6 +45,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK)
         )
 
+        val initialTab = intent?.getIntExtra(EXTRA_INITIAL_TAB, 0) ?: 0
         val userPreferences = (application as ClockApplication).container.userPreferences
 
         setContent {
@@ -50,18 +53,23 @@ class MainActivity : ComponentActivity() {
                 initialValue = true
             )
             FalarmyTheme(useDynamicColor = useDynamicColor) {
-                FalarmyRoot()
+                FalarmyRoot(initialTab = initialTab)
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_INITIAL_TAB = "extra_initial_tab"
     }
 }
 
 @Composable
-private fun FalarmyRoot() {
+private fun FalarmyRoot(initialTab: Int = 0) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialTab) }
     var preflightStatus by remember { mutableStateOf(PreflightChecker.check(context)) }
+    var showSettings by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -71,8 +79,11 @@ private fun FalarmyRoot() {
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                preflightStatus = PreflightChecker.check(context)
+            when (event) {
+                Lifecycle.Event.ON_START -> TimerForegroundService.isAppInForeground = true
+                Lifecycle.Event.ON_STOP -> TimerForegroundService.isAppInForeground = false
+                Lifecycle.Event.ON_RESUME -> preflightStatus = PreflightChecker.check(context)
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -104,9 +115,17 @@ private fun FalarmyRoot() {
                 onRequestPostNotifications = {
                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 },
+                onOpenSettings = { showSettings = true },
                 modifier = Modifier.padding(innerPadding)
             )
-            else -> TimerScreen(modifier = Modifier.padding(innerPadding))
+            else -> TimerScreen(
+                onOpenSettings = { showSettings = true },
+                modifier = Modifier.padding(innerPadding)
+            )
         }
+    }
+
+    if (showSettings) {
+        SettingsSheet(onDismiss = { showSettings = false })
     }
 }

@@ -1,0 +1,263 @@
+package com.foss.clock.ui.settings
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.foss.clock.app.ClockApplication
+import com.foss.clock.ui.theme.SurfaceCard
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsSheet(
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val container = (context.applicationContext as ClockApplication).container
+    val prefs = container.userPreferences
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val useDynamicColor by prefs.useDynamicColor.collectAsStateWithLifecycle(initialValue = true)
+    val forceSpeaker by prefs.forceSpeakerForAlarms.collectAsStateWithLifecycle(initialValue = false)
+    val showMiniTimer by prefs.showMiniTimer.collectAsStateWithLifecycle(initialValue = false)
+    val autoStartPresets by prefs.autoStartPresets.collectAsStateWithLifecycle(initialValue = false)
+    val muteGraceSeconds by prefs.muteGraceSeconds.collectAsStateWithLifecycle(initialValue = 15)
+
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+
+    val overlayPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (Settings.canDrawOverlays(context)) {
+            scope.launch { prefs.setShowMiniTimer(true) }
+        }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val json = container.backupManager.exportJson()
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                    }
+                }
+                statusMessage = "Backup exported"
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val raw = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        input.bufferedReader().readText()
+                    }
+                }
+                if (raw != null) {
+                    val count = runCatching { container.backupManager.importJson(raw) }.getOrNull()
+                    statusMessage = if (count != null) {
+                        "Imported $count alarm(s)"
+                    } else {
+                        "Invalid backup file"
+                    }
+                }
+            }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = SurfaceCard
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Settings",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
+                )
+                TextButton(onClick = onDismiss) { Text("Done") }
+            }
+
+            SettingsSwitchRow(
+                title = "Material 3 Dynamic Color",
+                subtitle = "Off uses One UI lilac/violet accent",
+                checked = useDynamicColor,
+                onCheckedChange = { scope.launch { prefs.setUseDynamicColor(it) } }
+            )
+
+            SettingsSwitchRow(
+                title = "Force Speaker for Alarms",
+                subtitle = "Play alarm through phone speaker even with Bluetooth connected",
+                checked = forceSpeaker,
+                onCheckedChange = { scope.launch { prefs.setForceSpeakerForAlarms(it) } }
+            )
+
+            Column {
+                Text("Mission Mute Grace Window", color = Color.White, fontWeight = FontWeight.Medium)
+                Text(
+                    text = "Duck alarm audio while interacting with a mission",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF9A9AA6)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(5, 15, 30, 60).forEach { sec ->
+                        FilterChip(
+                            selected = muteGraceSeconds == sec,
+                            onClick = { scope.launch { prefs.setMuteGraceSeconds(sec) } },
+                            label = { Text("${sec}s") }
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = Color(0xFF28282E))
+
+            SettingsSwitchRow(
+                title = "Show Mini Timer",
+                subtitle = "Floating pill when backgrounded while a timer runs",
+                checked = showMiniTimer,
+                onCheckedChange = { enabled ->
+                    if (enabled && !Settings.canDrawOverlays(context)) {
+                        overlayPermissionLauncher.launch(
+                            Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                        )
+                    } else {
+                        scope.launch { prefs.setShowMiniTimer(enabled) }
+                    }
+                }
+            )
+
+            SettingsSwitchRow(
+                title = "Auto-Start Timer Presets",
+                subtitle = "Start countdown immediately when tapping a preset chip",
+                checked = autoStartPresets,
+                onCheckedChange = { scope.launch { prefs.setAutoStartPresets(it) } }
+            )
+
+            HorizontalDivider(color = Color(0xFF28282E))
+
+            OutlinedButton(
+                onClick = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_NFC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Pixel NFC Unlock Settings")
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { exportLauncher.launch("falarmy-backup.json") },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Export JSON")
+                }
+                OutlinedButton(
+                    onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Import JSON")
+                }
+            }
+
+            statusMessage?.let { msg ->
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp)
+        ) {
+            Text(title, color = Color.White, fontWeight = FontWeight.Medium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFF9A9AA6))
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}

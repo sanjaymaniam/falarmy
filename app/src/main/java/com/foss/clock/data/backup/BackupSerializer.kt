@@ -1,15 +1,156 @@
 package com.foss.clock.data.backup
 
+import com.foss.clock.data.db.AlarmEntity
+import com.foss.clock.data.db.ClockDatabase
+import com.foss.clock.data.db.TimerPresetEntity
+import com.foss.clock.data.prefs.UserPreferences
+import com.foss.clock.domain.alarm.AlarmScheduler
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/**
- * JSON serializer for Storage Access Framework backup/restore of alarms,
- * timer presets, and user preferences (Phase 5).
- */
+@Serializable
+data class BackupAlarm(
+    val hour: Int,
+    val minute: Int,
+    val repeatDaysBitmask: Int = 0,
+    val isEnabled: Boolean = true,
+    val skipNextOccurrence: Boolean = false,
+    val label: String = "",
+    val ringtoneUri: String? = null,
+    val volumePercent: Int = 85,
+    val gradualRampSeconds: Int = 30,
+    val vibrate: Boolean = true,
+    val snoozeMinutes: Int = 5,
+    val maxSnoozeCount: Int = 0,
+    val wakeUpCheckMinutes: Int? = null,
+    val missionsJson: String = "[]"
+)
+
+@Serializable
+data class BackupPreset(
+    val label: String = "",
+    val durationMillis: Long,
+    val sortOrder: Int = 0
+)
+
+@Serializable
+data class BackupPrefs(
+    val useDynamicColor: Boolean = true,
+    val forceSpeakerForAlarms: Boolean = false,
+    val showMiniTimer: Boolean = false,
+    val autoStartPresets: Boolean = false,
+    val muteGraceSeconds: Int = 15
+)
+
+@Serializable
+data class FalarmyBackup(
+    val version: Int = 1,
+    val alarms: List<BackupAlarm> = emptyList(),
+    val presets: List<BackupPreset> = emptyList(),
+    val prefs: BackupPrefs = BackupPrefs()
+)
+
 object BackupSerializer {
     val json: Json = Json {
         prettyPrint = true
         ignoreUnknownKeys = true
         encodeDefaults = true
+    }
+
+    fun encode(backup: FalarmyBackup): String = json.encodeToString(backup)
+
+    fun decode(rawJson: String): FalarmyBackup = json.decodeFromString(rawJson)
+}
+
+class BackupManager(
+    private val database: ClockDatabase,
+    private val preferences: UserPreferences,
+    private val alarmScheduler: AlarmScheduler
+) {
+    suspend fun exportJson(): String {
+        val alarms = database.alarmDao().observeAll().first().map { a ->
+            BackupAlarm(
+                hour = a.hour,
+                minute = a.minute,
+                repeatDaysBitmask = a.repeatDaysBitmask,
+                isEnabled = a.isEnabled,
+                skipNextOccurrence = a.skipNextOccurrence,
+                label = a.label,
+                ringtoneUri = a.ringtoneUri,
+                volumePercent = a.volumePercent,
+                gradualRampSeconds = a.gradualRampSeconds,
+                vibrate = a.vibrate,
+                snoozeMinutes = a.snoozeMinutes,
+                maxSnoozeCount = a.maxSnoozeCount,
+                wakeUpCheckMinutes = a.wakeUpCheckMinutes,
+                missionsJson = a.missionsJson
+            )
+        }
+        val presets = database.timerDao().observePresets().first().map { p ->
+            BackupPreset(
+                label = p.label,
+                durationMillis = p.durationMillis,
+                sortOrder = p.sortOrder
+            )
+        }
+        val prefs = BackupPrefs(
+            useDynamicColor = preferences.useDynamicColor.first(),
+            forceSpeakerForAlarms = preferences.forceSpeakerForAlarms.first(),
+            showMiniTimer = preferences.showMiniTimer.first(),
+            autoStartPresets = preferences.autoStartPresets.first(),
+            muteGraceSeconds = preferences.muteGraceSeconds.first()
+        )
+        return BackupSerializer.encode(FalarmyBackup(alarms = alarms, presets = presets, prefs = prefs))
+    }
+
+    suspend fun importJson(rawJson: String): Int {
+        val backup = BackupSerializer.decode(rawJson)
+        val alarmDao = database.alarmDao()
+        val timerDao = database.timerDao()
+
+        val importedAlarms = mutableListOf<AlarmEntity>()
+        backup.alarms.forEach { b ->
+            val entity = AlarmEntity(
+                hour = b.hour.coerceIn(0, 23),
+                minute = b.minute.coerceIn(0, 59),
+                repeatDaysBitmask = b.repeatDaysBitmask,
+                isEnabled = b.isEnabled,
+                skipNextOccurrence = b.skipNextOccurrence,
+                label = b.label,
+                ringtoneUri = b.ringtoneUri,
+                volumePercent = b.volumePercent.coerceIn(10, 100),
+                gradualRampSeconds = b.gradualRampSeconds.coerceIn(0, 300),
+                vibrate = b.vibrate,
+                snoozeMinutes = b.snoozeMinutes.coerceIn(1, 30),
+                maxSnoozeCount = b.maxSnoozeCount.coerceIn(0, 5),
+                wakeUpCheckMinutes = b.wakeUpCheckMinutes,
+                missionsJson = b.missionsJson
+            )
+            val id = alarmDao.upsert(entity)
+            importedAlarms.add(entity.copy(id = id))
+        }
+
+        backup.presets.forEach { p ->
+            if (p.durationMillis > 0L) {
+                timerDao.upsertPreset(
+                    TimerPresetEntity(
+                        label = p.label,
+                        durationMillis = p.durationMillis,
+                        sortOrder = p.sortOrder
+                    )
+                )
+            }
+        }
+
+        preferences.setUseDynamicColor(backup.prefs.useDynamicColor)
+        preferences.setForceSpeakerForAlarms(backup.prefs.forceSpeakerForAlarms)
+        preferences.setShowMiniTimer(backup.prefs.showMiniTimer)
+        preferences.setAutoStartPresets(backup.prefs.autoStartPresets)
+        preferences.setMuteGraceSeconds(backup.prefs.muteGraceSeconds)
+
+        alarmScheduler.rescheduleAll(importedAlarms)
+        return importedAlarms.size
     }
 }
