@@ -90,6 +90,9 @@ fun AlarmEditorSheet(
     var vibrate by remember { mutableStateOf(initialAlarm?.vibrate ?: true) }
     var snoozeMinutes by remember { mutableIntStateOf(initialAlarm?.snoozeMinutes ?: 5) }
     var maxSnoozeCount by remember { mutableIntStateOf(initialAlarm?.maxSnoozeCount ?: 0) }
+    var wakeUpCheckMinutes by remember { mutableStateOf(initialAlarm?.wakeUpCheckMinutes) }
+    var showNfcRegister by remember { mutableStateOf(false) }
+    var editingNfcIndex by remember { mutableStateOf<Int?>(null) }
 
     val missions = remember {
         mutableStateListOf<MissionConfig>().apply {
@@ -161,7 +164,7 @@ fun AlarmEditorSheet(
                             vibrate = vibrate,
                             snoozeMinutes = snoozeMinutes,
                             maxSnoozeCount = maxSnoozeCount,
-                            wakeUpCheckMinutes = initialAlarm?.wakeUpCheckMinutes,
+                            wakeUpCheckMinutes = wakeUpCheckMinutes,
                             missionsJson = MissionRunner.encodeMissions(missions.toList())
                         )
                         onSave(entity)
@@ -335,6 +338,26 @@ fun AlarmEditorSheet(
                 }
             }
 
+            // Wake-Up Check
+            Column {
+                Text(
+                    text = if (wakeUpCheckMinutes == null) "Wake-Up Check: Off" else "Wake-Up Check: ${wakeUpCheckMinutes}m after dismiss",
+                    color = Color.White
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(null, 1, 3, 5, 10, 15).forEach { mins ->
+                        FilterChip(
+                            selected = wakeUpCheckMinutes == mins,
+                            onClick = {
+                                haptics.buttonClick()
+                                wakeUpCheckMinutes = mins
+                            },
+                            label = { Text(if (mins == null) "Off" else "${mins}m") }
+                        )
+                    }
+                }
+            }
+
             // Mission Chain Builder
             Text(
                 text = "Missions (${missions.size})",
@@ -361,7 +384,11 @@ fun AlarmEditorSheet(
                             missions.add(idx + 1, item)
                         }
                     },
-                    onRemove = { missions.removeAt(idx) }
+                    onRemove = { missions.removeAt(idx) },
+                    onEditNfc = {
+                        editingNfcIndex = idx
+                        showNfcRegister = true
+                    }
                 )
             }
 
@@ -393,10 +420,38 @@ fun AlarmEditorSheet(
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("+ Step Count")
+                    Text("+ Steps")
+                }
+                OutlinedButton(
+                    onClick = {
+                        haptics.buttonClick()
+                        editingNfcIndex = null
+                        showNfcRegister = true
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("+ NFC")
                 }
             }
         }
+    }
+
+    if (showNfcRegister) {
+        val existingNfc = editingNfcIndex?.let { missions.getOrNull(it) as? MissionConfig.Nfc }
+        NfcRegisterSheet(
+            initialConfig = existingNfc,
+            haptics = haptics,
+            onDismiss = { showNfcRegister = false },
+            onSave = { nfcConfig ->
+                showNfcRegister = false
+                val idx = editingNfcIndex
+                if (idx != null && idx in missions.indices) {
+                    missions[idx] = nfcConfig
+                } else {
+                    missions.add(nfcConfig)
+                }
+            }
+        )
     }
 }
 
@@ -433,7 +488,8 @@ private fun MissionConfigRow(
     onUpdate: (MissionConfig) -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onEditNfc: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -503,7 +559,15 @@ private fun MissionConfigRow(
                     valueRange = 10f..100f
                 )
             }
-            is MissionConfig.Nfc -> Unit
+            is MissionConfig.Nfc -> {
+                val labels = mission.allowedTagUids.joinToString(", ") {
+                    mission.tagLabels[it] ?: it
+                }
+                Text("Tags: $labels", color = Color(0xFFB8B8C2))
+                OutlinedButton(onClick = onEditNfc) {
+                    Text("Edit NFC Tags")
+                }
+            }
         }
     }
 }

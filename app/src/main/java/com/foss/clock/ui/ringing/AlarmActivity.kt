@@ -235,10 +235,12 @@ private fun AlarmRingingRoot(
                     onInteraction = onInteraction,
                     onMissionComplete = onMissionComplete
                 )
-                is MissionConfig.Nfc -> {
-                    // Phase 3 will render NfcMissionScreen here
-                    onMissionComplete()
-                }
+                is MissionConfig.Nfc -> NfcMissionScreen(
+                    config = currentMission,
+                    haptics = haptics,
+                    onInteraction = onInteraction,
+                    onMissionComplete = onMissionComplete
+                )
                 null -> Unit
             }
         }

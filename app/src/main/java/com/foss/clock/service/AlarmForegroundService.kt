@@ -162,10 +162,23 @@ class AlarmForegroundService : Service() {
 
     private fun dismissAlarm() {
         serviceScope.launch {
+            val alarm = _ringingState.value.alarm
             val container = (application as ClockApplication).container
             container.userPreferences.clearActiveAlarmState()
+            scheduleWakeUpCheckIfConfigured(alarm, container)
             stopAlarmAndSelf()
         }
+    }
+
+    private fun scheduleWakeUpCheckIfConfigured(
+        alarm: AlarmEntity?,
+        container: com.foss.clock.app.AppContainer
+    ) {
+        val checkMins = alarm?.wakeUpCheckMinutes ?: return
+        container.alarmScheduler.scheduleWakeUpCheck(
+            alarmId = alarm.id,
+            triggerAtMillis = System.currentTimeMillis() + checkMins * 60_000L
+        )
     }
 
     private fun snoozeAlarm() {
@@ -212,6 +225,7 @@ class AlarmForegroundService : Service() {
             val container = (application as ClockApplication).container
             if (nextIndex >= state.missions.size) {
                 container.userPreferences.clearActiveAlarmState()
+                scheduleWakeUpCheckIfConfigured(state.alarm, container)
                 stopAlarmAndSelf()
             } else {
                 container.userPreferences.setActiveMissionIndex(nextIndex)

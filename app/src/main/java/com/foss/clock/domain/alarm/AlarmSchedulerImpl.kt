@@ -60,6 +60,51 @@ class AlarmSchedulerImpl(
         alarmManager.setAlarmClock(info, triggerIntent)
     }
 
+    override fun scheduleWakeUpCheck(alarmId: Long, triggerAtMillis: Long) {
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_WAKE_UP_CHECK
+            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            WAKE_UP_REQ_OFFSET + alarmId.toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+    }
+
+    override fun scheduleWakeUpCheckTimeout(alarmId: Long, triggerAtMillis: Long) {
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_WAKE_UP_CHECK_TIMEOUT
+            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            WAKE_UP_TIMEOUT_REQ_OFFSET + alarmId.toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+    }
+
+    override fun cancelWakeUpCheckTimeout(alarmId: Long) {
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_WAKE_UP_CHECK_TIMEOUT
+            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            WAKE_UP_TIMEOUT_REQ_OFFSET + alarmId.toInt(),
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pi != null) {
+            alarmManager.cancel(pi)
+            pi.cancel()
+        }
+    }
+
     override fun rescheduleAll(alarms: List<AlarmEntity>) {
         alarms.forEach { alarm ->
             if (alarm.isEnabled) {
@@ -97,5 +142,10 @@ class AlarmSchedulerImpl(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
+
+    companion object {
+        private const val WAKE_UP_REQ_OFFSET = 100_000
+        private const val WAKE_UP_TIMEOUT_REQ_OFFSET = 200_000
     }
 }
