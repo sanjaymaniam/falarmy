@@ -1,0 +1,25 @@
+package com.foss.clock.data.db
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface AlarmDao {
+    @Query("SELECT * FROM alarms ORDER BY hour ASC, minute ASC")
+    fun observeAll(): Flow<List<AlarmEntity>>
+
+    @Query("SELECT * FROM alarms WHERE isEnabled = 1")
+    suspend fun getEnabledAlarms(): List<AlarmEntity>
+
+    @Query("SELECT * FROM alarms WHERE id = :id")
+    suspend fun getById(id: Long): AlarmEntity?
+
+    @Upsert
+    suspend fun upsert(alarm: AlarmEntity): Long
+
+    @Delete
+    suspend fun delete(alarm: AlarmEntity)
+}

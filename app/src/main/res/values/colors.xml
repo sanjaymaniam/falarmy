@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="true_black">#FF000000</color>
+    <color name="surface_card">#FF161618</color>
+    <color name="surface_elevated">#FF242428</color>
+    <color name="accent_lilac">#FFC49BFF</color>
+    <color name="accent_violet">#FF6E56CF</color>
+    <color name="destructive_red">#FFD93025</color>
+</resources>
