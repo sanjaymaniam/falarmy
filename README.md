@@ -18,6 +18,17 @@ See [spec.md](spec.md) for the full product and technical specification.
 - `com.foss.clock.service` — `AlarmForegroundService`, `TimerForegroundService`, `AlarmReceiver`, `BootReceiver`
 - `com.foss.clock.ui` — True-Black OLED Material 3 theme, Pixel haptics, Alarm/Ringing/Timer Compose UI
 
+## Audio Credits
+
+Bundled alarm tracks (promoted by [Chosic](https://www.chosic.com/free-music/all/)):
+
+- **Forever Young** by AudioCoffee (https://www.audiocoffee.net/) — CC BY-SA 3.0
+- **Sparks** by Chaël (http://chael-music.com/) — CC BY 3.0
+- **Sea Breeze** by Roa (https://roa-music.com) — CC BY 3.0
+- **Glow** by Scott Buckley (https://www.scottbuckley.com.au) — CC BY 4.0
+- **Cooking** by Alex-Productions (https://onsound.eu/) — CC BY 3.0
+- **Morning Coffee** by Sakura Girl (https://soundcloud.com/sakuragirl_official) — CC BY 3.0
+
 ## License
 
 Licensed under the GNU General Public License v3.0 (`GPL-3.0-or-later`). See [LICENSE](LICENSE).

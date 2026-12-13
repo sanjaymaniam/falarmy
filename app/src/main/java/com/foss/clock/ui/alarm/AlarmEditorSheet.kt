@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -79,6 +80,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
 import com.foss.clock.domain.alarm.AlarmSoundPreviewPlayer
+import com.foss.clock.domain.alarm.BundledAlarmSounds
 import com.foss.clock.domain.mission.Difficulty
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.MissionRunner
@@ -157,6 +159,7 @@ fun AlarmEditorSheet(
     var showNfcRegister by remember { mutableStateOf(false) }
     var editingNfcIndex by remember { mutableStateOf<Int?>(null) }
     var previewMission by remember { mutableStateOf<MissionConfig?>(null) }
+    var showSoundPicker by remember { mutableStateOf(false) }
 
     val missions = remember {
         mutableStateListOf<MissionConfig>().apply {
@@ -174,7 +177,12 @@ fun AlarmEditorSheet(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
-            ringtoneUri = uri.toString()
+            val current = BundledAlarmSounds.parseSelection(ringtoneUri)
+            ringtoneUri = if (current.isRandom) {
+                BundledAlarmSounds.encodeSelection(current.uris + uri.toString(), isRandom = true)
+            } else {
+                uri.toString()
+            }
         }
     }
 
@@ -433,25 +441,43 @@ fun AlarmEditorSheet(
 
                 // Sound & Volume
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(SurfaceCard)
+                        .clickable {
+                            haptics.buttonClick()
+                            showSoundPicker = true
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Icon(Icons.Outlined.MusicNote, contentDescription = null, tint = Color.White)
-                        Text(
-                            text = if (ringtoneUri == null) "Default Alarm Sound" else "Custom Audio File",
-                            color = Color.White,
-                            modifier = Modifier.padding(start = 8.dp)
-                        )
+                        Column(modifier = Modifier.padding(start = 10.dp)) {
+                            Text(
+                                text = "Alarm Sound",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color(0xFF9A9AA6)
+                            )
+                            Text(
+                                text = BundledAlarmSounds.describeSelection(ringtoneUri),
+                                color = Color.White,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
-                    Row {
-                        if (ringtoneUri != null) {
-                            TextButton(onClick = { ringtoneUri = null }) { Text("Reset") }
+                    OutlinedButton(
+                        onClick = {
+                            haptics.buttonClick()
+                            showSoundPicker = true
                         }
-                        OutlinedButton(onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) }) {
-                            Text("Pick Audio")
-                        }
+                    ) {
+                        Text("Choose")
                     }
                 }
 
@@ -678,6 +704,19 @@ fun AlarmEditorSheet(
             mission = mission,
             haptics = haptics,
             onDismiss = { previewMission = null }
+        )
+    }
+
+    if (showSoundPicker) {
+        AlarmSoundPickerDialog(
+            initialUri = ringtoneUri,
+            haptics = haptics,
+            onPickCustomAudio = { audioPickerLauncher.launch(arrayOf("audio/*")) },
+            onDismiss = { showSoundPicker = false },
+            onSave = { updatedUri ->
+                ringtoneUri = updatedUri
+                showSoundPicker = false
+            }
         )
     }
 }
@@ -1062,5 +1101,199 @@ private fun to24Hour(hour12: Int, isPm: Boolean): Int {
         isPm && clamped == 12 -> 12
         isPm -> clamped + 12
         else -> clamped
+    }
+}
+
+@Composable
+private fun AlarmSoundPickerDialog(
+    initialUri: String?,
+    haptics: PixelHaptics,
+    onPickCustomAudio: () -> Unit,
+    onDismiss: () -> Unit,
+    onSave: (String?) -> Unit
+) {
+    val initialSelection = remember(initialUri) { BundledAlarmSounds.parseSelection(initialUri) }
+    var randomMode by remember { mutableStateOf(initialSelection.isRandom) }
+    val selectedUris = remember {
+        mutableStateListOf<String>().apply { addAll(initialSelection.uris) }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = TrueBlack
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .systemBarsPadding()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    Text(
+                        text = "Alarm Sound",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                    Button(
+                        onClick = {
+                            haptics.buttonClick()
+                            onSave(BundledAlarmSounds.encodeSelection(selectedUris.toList(), randomMode))
+                        }
+                    ) {
+                        Text("Done")
+                    }
+                }
+
+                HorizontalDivider(color = Color(0xFF28282E))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(SurfaceCard)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Multi-select & Random", color = Color.White, fontWeight = FontWeight.Medium)
+                            Text(
+                                text = "Pick multiple sounds and play one at random when the alarm rings",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF9A9AA6)
+                            )
+                        }
+                        Switch(
+                            checked = randomMode,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonClick()
+                                randomMode = enabled
+                                if (!enabled && selectedUris.size > 1) {
+                                    val first = selectedUris.first()
+                                    selectedUris.clear()
+                                    selectedUris.add(first)
+                                }
+                            }
+                        )
+                    }
+
+                    // Default system alarm option
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                if (selectedUris.isEmpty()) SurfaceElevated else SurfaceCard
+                            )
+                            .clickable {
+                                haptics.buttonClick()
+                                randomMode = false
+                                selectedUris.clear()
+                            }
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("Default Alarm Sound", color = Color.White, fontWeight = FontWeight.Medium)
+                            Text("System default alarm tone", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9A9AA6))
+                        }
+                        if (selectedUris.isEmpty()) {
+                            Text("Selected", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+
+                    Text(
+                        text = "Bundled Sounds",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color(0xFFB8B8C2),
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+
+                    BundledAlarmSounds.tracks.forEach { track ->
+                        val isSelected = track.uriToken in selectedUris
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (isSelected) SurfaceElevated else SurfaceCard)
+                                .clickable {
+                                    haptics.buttonClick()
+                                    if (randomMode) {
+                                        if (isSelected) selectedUris.remove(track.uriToken)
+                                        else selectedUris.add(track.uriToken)
+                                    } else {
+                                        selectedUris.clear()
+                                        selectedUris.add(track.uriToken)
+                                    }
+                                }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(track.title, color = Color.White, fontWeight = FontWeight.Medium)
+                                Text(
+                                    text = "${track.artist} · ${track.license}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFF9A9AA6)
+                                )
+                            }
+                            if (randomMode) {
+                                Checkbox(
+                                    checked = isSelected,
+                                    onCheckedChange = { checked ->
+                                        haptics.buttonClick()
+                                        if (checked && !isSelected) selectedUris.add(track.uriToken)
+                                        else if (!checked) selectedUris.remove(track.uriToken)
+                                    }
+                                )
+                            } else if (isSelected) {
+                                Text(
+                                    text = "Selected",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+
+                    val customUris = selectedUris.filter { !it.startsWith("bundled:") }
+                    if (customUris.isNotEmpty()) {
+                        Text(
+                            text = "Custom Audio (${customUris.size} selected)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = onPickCustomAudio,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Pick Custom Audio File")
+                    }
+                }
+            }
+        }
     }
 }

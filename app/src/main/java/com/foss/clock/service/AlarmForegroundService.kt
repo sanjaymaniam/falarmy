@@ -24,6 +24,7 @@ import android.speech.tts.UtteranceProgressListener
 import com.foss.clock.R
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
+import com.foss.clock.domain.alarm.BundledAlarmSounds
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.MissionRunner
 import com.foss.clock.ui.ringing.AlarmActivity
@@ -268,9 +269,7 @@ class AlarmForegroundService : Service() {
     private fun startAudio(alarm: AlarmEntity, forceSpeaker: Boolean) {
         stopAudio()
 
-        val uri = alarm.ringtoneUri?.let { Uri.parse(it) }
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val uri = BundledAlarmSounds.resolvePlaybackUri(this, alarm.ringtoneUri)
 
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)

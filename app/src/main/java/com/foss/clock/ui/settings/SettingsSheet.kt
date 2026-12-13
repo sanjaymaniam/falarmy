@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
+import com.foss.clock.domain.alarm.BundledAlarmSounds
 import com.foss.clock.ui.theme.AccentPreset
 import com.foss.clock.ui.theme.SurfaceCard
 import com.foss.clock.ui.theme.SurfaceElevated
@@ -78,6 +80,7 @@ fun SettingsSheet(
     val speakTimeInterval by prefs.speakTimeIntervalSeconds.collectAsStateWithLifecycle(initialValue = 0)
 
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var showAudioCredits by remember { mutableStateOf(false) }
 
     val overlayPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -318,6 +321,13 @@ fun SettingsSheet(
                 }
             }
 
+            OutlinedButton(
+                onClick = { showAudioCredits = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Bundled Audio & Artist Credits")
+            }
+
             statusMessage?.let { msg ->
                 Text(
                     text = msg,
@@ -328,6 +338,42 @@ fun SettingsSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
         }
+    }
+
+    if (showAudioCredits) {
+        AlertDialog(
+            onDismissRequest = { showAudioCredits = false },
+            title = { Text("Audio Credits") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    BundledAlarmSounds.tracks.forEach { track ->
+                        Column {
+                            Text(
+                                text = "${track.title} by ${track.artist}",
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "${track.license} · ${track.creditUrl}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFB8B8C2)
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Music promoted by https://www.chosic.com/free-music/all/",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF9A9AA6)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAudioCredits = false }) { Text("Close") }
+            }
+        )
     }
 }
 

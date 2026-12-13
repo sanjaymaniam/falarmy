@@ -61,9 +61,7 @@ class AlarmSoundPreviewPlayer(
             .coerceIn(1, maxVol)
         audioManager.setStreamVolume(AudioManager.STREAM_ALARM, targetVol, 0)
 
-        val uri = ringtoneUri?.let { Uri.parse(it) }
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val uri = BundledAlarmSounds.resolvePlaybackUri(context, ringtoneUri)
 
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
