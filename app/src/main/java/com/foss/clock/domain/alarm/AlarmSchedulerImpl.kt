@@ -123,6 +123,22 @@ class AlarmSchedulerImpl(
         )
         alarmManager.cancel(triggerIntent)
         triggerIntent.cancel()
+
+        val wakeUpIntent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_WAKE_UP_CHECK
+            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
+        }
+        val wakeUpPi = PendingIntent.getBroadcast(
+            context,
+            WAKE_UP_REQ_OFFSET + alarmId.toInt(),
+            wakeUpIntent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (wakeUpPi != null) {
+            alarmManager.cancel(wakeUpPi)
+            wakeUpPi.cancel()
+        }
+        cancelWakeUpCheckTimeout(alarmId)
     }
 
     private fun buildAlarmPendingIntent(

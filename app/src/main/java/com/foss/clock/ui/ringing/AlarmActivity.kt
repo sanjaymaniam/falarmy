@@ -28,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -146,6 +147,23 @@ class AlarmActivity : ComponentActivity() {
                                 )
                             }
                         )
+                    } else {
+                        LaunchedEffect(Unit) {
+                            delay(2_000L)
+                            if (!AlarmForegroundService.ringingState.value.isRinging &&
+                                !TimerForegroundService.expiredState.value.isExpired
+                            ) {
+                                finish()
+                            }
+                        }
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            TextButton(onClick = { finish() }) {
+                                Text("Close", color = Color(0xFFB8B8C2))
+                            }
+                        }
                     }
                 }
             }
@@ -336,26 +354,28 @@ private fun AlarmRingingRoot(
         Spacer(modifier = Modifier.height(12.dp))
 
         Box(modifier = Modifier.weight(1f)) {
-            when (currentMission) {
-                is MissionConfig.Math -> MathMissionScreen(
-                    config = currentMission,
-                    haptics = haptics,
-                    onInteraction = onInteraction,
-                    onMissionComplete = onMissionComplete
-                )
-                is MissionConfig.StepCount -> StepMissionScreen(
-                    config = currentMission,
-                    haptics = haptics,
-                    onInteraction = onInteraction,
-                    onMissionComplete = onMissionComplete
-                )
-                is MissionConfig.Nfc -> NfcMissionScreen(
-                    config = currentMission,
-                    haptics = haptics,
-                    onInteraction = onInteraction,
-                    onMissionComplete = onMissionComplete
-                )
-                null -> Unit
+            key(currentIndex) {
+                when (currentMission) {
+                    is MissionConfig.Math -> MathMissionScreen(
+                        config = currentMission,
+                        haptics = haptics,
+                        onInteraction = onInteraction,
+                        onMissionComplete = onMissionComplete
+                    )
+                    is MissionConfig.StepCount -> StepMissionScreen(
+                        config = currentMission,
+                        haptics = haptics,
+                        onInteraction = onInteraction,
+                        onMissionComplete = onMissionComplete
+                    )
+                    is MissionConfig.Nfc -> NfcMissionScreen(
+                        config = currentMission,
+                        haptics = haptics,
+                        onInteraction = onInteraction,
+                        onMissionComplete = onMissionComplete
+                    )
+                    null -> Unit
+                }
             }
         }
 
