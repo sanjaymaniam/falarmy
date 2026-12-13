@@ -291,46 +291,122 @@ fun AlarmEditorSheet(
                     }
                 )
 
-                // Weekday repeat chips (Mon..Sun)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                // One-off vs Repeat Schedule Card
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(SurfaceCard)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    DAY_LABELS.forEachIndexed { index, dayChar ->
-                        val selected = (repeatMask and (1 shl index)) != 0
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.primary else SurfaceElevated
-                                )
-                                .clickable {
-                                    haptics.buttonClick()
-                                    repeatMask = repeatMask xor (1 shl index)
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = dayChar,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimary else Color.White,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-
-                if (repeatMask != 0) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Skip next occurrence", color = Color.White)
-                        Switch(
-                            checked = skipNext,
-                            onCheckedChange = { skipNext = it }
+                        Text(
+                            text = if (repeatMask == 0) "One-off alarm" else "Repeat",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold
                         )
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(SurfaceElevated)
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            FormatPill(
+                                label = "One-off",
+                                selected = repeatMask == 0,
+                                onClick = {
+                                    haptics.buttonClick()
+                                    repeatMask = 0
+                                    skipNext = false
+                                }
+                            )
+                            FormatPill(
+                                label = "Repeat",
+                                selected = repeatMask != 0,
+                                onClick = {
+                                    haptics.buttonClick()
+                                    if (repeatMask == 0) {
+                                        repeatMask = 0b0011111 // Mon-Fri default
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    if (repeatMask != 0) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            DAY_LABELS.forEachIndexed { index, dayChar ->
+                                val selected = (repeatMask and (1 shl index)) != 0
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (selected) MaterialTheme.colorScheme.primary else SurfaceElevated
+                                        )
+                                        .clickable {
+                                            haptics.buttonClick()
+                                            repeatMask = repeatMask xor (1 shl index)
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = dayChar,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimary else Color.White,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = repeatMask == 0b0011111,
+                                onClick = {
+                                    haptics.buttonClick()
+                                    repeatMask = 0b0011111
+                                },
+                                label = { Text("Mon-Fri") }
+                            )
+                            FilterChip(
+                                selected = repeatMask == 0b1100000,
+                                onClick = {
+                                    haptics.buttonClick()
+                                    repeatMask = 0b1100000
+                                },
+                                label = { Text("Weekends") }
+                            )
+                            FilterChip(
+                                selected = repeatMask == 0b1111111,
+                                onClick = {
+                                    haptics.buttonClick()
+                                    repeatMask = 0b1111111
+                                },
+                                label = { Text("Every day") }
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Skip next occurrence", color = Color.White)
+                            Switch(
+                                checked = skipNext,
+                                onCheckedChange = { skipNext = it }
+                            )
+                        }
                     }
                 }
 
