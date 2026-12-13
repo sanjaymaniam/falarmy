@@ -19,7 +19,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -233,7 +236,12 @@ fun TimerActiveScreen(
                         contentColor = Color.White
                     )
                 ) {
-                    Text("✕ Delete", style = MaterialTheme.typography.titleMedium)
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 6.dp)
+                    )
+                    Text("Delete", style = MaterialTheme.typography.titleMedium)
                 }
 
                 Button(
@@ -250,8 +258,13 @@ fun TimerActiveScreen(
                         contentColor = if (active.isRunning) Color.White else MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
+                    Icon(
+                        imageVector = if (active.isRunning) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 6.dp)
+                    )
                     Text(
-                        text = if (active.isRunning) "⏸ Pause" else "▶ Resume",
+                        text = if (active.isRunning) "Pause" else "Resume",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )

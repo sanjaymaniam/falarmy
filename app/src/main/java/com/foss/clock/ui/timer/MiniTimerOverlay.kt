@@ -14,9 +14,11 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.foss.clock.MainActivity
+import com.foss.clock.R
 import com.foss.clock.domain.timer.TimerEngine
 import kotlin.math.abs
 
@@ -33,7 +35,7 @@ class MiniTimerOverlay(
     private var rootView: LinearLayout? = null
     private var ringView: MiniRingView? = null
     private var timeView: TextView? = null
-    private var toggleButton: TextView? = null
+    private var toggleButton: ImageView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
 
     private var currentTimerId: Long = -1L
@@ -64,7 +66,7 @@ class MiniTimerOverlay(
         }
         ringView?.setProgress(progress)
         timeView?.text = TimerEngine.formatDuration(remainingMillis)
-        toggleButton?.text = if (isRunning) "⏸" else "▶"
+        toggleButton?.setImageResource(if (isRunning) R.drawable.ic_pause else R.drawable.ic_play)
     }
 
     fun dismiss() {
@@ -109,9 +111,9 @@ class MiniTimerOverlay(
             setPadding(0, 0, dp(10), 0)
         }
 
-        val pauseResumeBtn = TextView(context).apply {
-            setTextColor(Color.parseColor("#C49BFF"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        val pauseResumeBtn = ImageView(context).apply {
+            setImageResource(R.drawable.ic_pause)
+            contentDescription = "Pause or resume timer"
             setPadding(dp(6), dp(2), dp(6), dp(2))
             setOnClickListener {
                 if (currentTimerId != -1L) {
@@ -120,10 +122,9 @@ class MiniTimerOverlay(
             }
         }
 
-        val closeBtn = TextView(context).apply {
-            text = "✕"
-            setTextColor(Color.parseColor("#9A9AA6"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        val closeBtn = ImageView(context).apply {
+            setImageResource(R.drawable.ic_close)
+            contentDescription = "Close mini timer"
             setPadding(dp(6), dp(2), dp(2), dp(2))
             setOnClickListener {
                 dismiss()

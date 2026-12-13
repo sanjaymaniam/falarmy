@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -32,22 +33,18 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -84,7 +81,6 @@ import kotlin.math.roundToInt
 
 private val DAY_LABELS = listOf("M", "T", "W", "T", "F", "S", "S")
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmEditorSheet(
     initialAlarm: AlarmEntity?,
@@ -93,11 +89,6 @@ fun AlarmEditorSheet(
     onSave: (AlarmEntity) -> Unit
 ) {
     val context = LocalContext.current
-    // Prevent accidental swipe-to-dismiss while scrolling down to Save or Missions
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { it != SheetValue.Hidden }
-    )
 
     var hourText by remember {
         mutableStateOf(String.format("%02d", initialAlarm?.hour ?: 7))
@@ -147,67 +138,75 @@ fun AlarmEditorSheet(
         }
     }
 
-    ModalBottomSheet(
+    Dialog(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        dragHandle = null,
-        containerColor = SurfaceCard
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // Sticky Header: always visible regardless of scroll position
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-                Text(
-                    text = if (initialAlarm == null) "New Alarm" else "Edit Alarm",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White
-                )
-                Button(
-                    onClick = {
-                        haptics.buttonClick()
-                        val hour = (hourText.toIntOrNull() ?: 0).coerceIn(0, 23)
-                        val minute = (minuteText.toIntOrNull() ?: 0).coerceIn(0, 59)
-                        val entity = AlarmEntity(
-                            id = initialAlarm?.id ?: 0L,
-                            hour = hour,
-                            minute = minute,
-                            repeatDaysBitmask = repeatMask,
-                            isEnabled = true,
-                            skipNextOccurrence = if (repeatMask == 0) false else skipNext,
-                            label = label.trim(),
-                            ringtoneUri = ringtoneUri,
-                            volumePercent = volumePercent,
-                            gradualRampSeconds = gradualRampSeconds,
-                            vibrate = vibrate,
-                            snoozeMinutes = snoozeMinutes,
-                            maxSnoozeCount = maxSnoozeCount,
-                            wakeUpCheckMinutes = wakeUpCheckMinutes,
-                            missionsJson = MissionRunner.encodeMissions(missions.toList())
-                        )
-                        onSave(entity)
-                    }
-                ) {
-                    Text("Save")
-                }
-            }
-
-            HorizontalDivider(color = Color(0xFF28282E))
-
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = TrueBlack
+        ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
-                    .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .fillMaxSize()
+                    .systemBarsPadding()
+                    .imePadding()
             ) {
+                // Sticky Header: always visible regardless of scroll position
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    Text(
+                        text = if (initialAlarm == null) "New Alarm" else "Edit Alarm",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                    Button(
+                        onClick = {
+                            haptics.buttonClick()
+                            val hour = (hourText.toIntOrNull() ?: 0).coerceIn(0, 23)
+                            val minute = (minuteText.toIntOrNull() ?: 0).coerceIn(0, 59)
+                            val entity = AlarmEntity(
+                                id = initialAlarm?.id ?: 0L,
+                                hour = hour,
+                                minute = minute,
+                                repeatDaysBitmask = repeatMask,
+                                isEnabled = true,
+                                skipNextOccurrence = if (repeatMask == 0) false else skipNext,
+                                label = label.trim(),
+                                ringtoneUri = ringtoneUri,
+                                volumePercent = volumePercent,
+                                gradualRampSeconds = gradualRampSeconds,
+                                vibrate = vibrate,
+                                snoozeMinutes = snoozeMinutes,
+                                maxSnoozeCount = maxSnoozeCount,
+                                wakeUpCheckMinutes = wakeUpCheckMinutes,
+                                missionsJson = MissionRunner.encodeMissions(missions.toList())
+                            )
+                            onSave(entity)
+                        }
+                    ) {
+                        Text("Save")
+                    }
+                }
+
+                HorizontalDivider(color = Color(0xFF28282E))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                        .padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                 // Direct Numeric Time Input (HH : MM)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -496,6 +495,7 @@ fun AlarmEditorSheet(
                     ) {
                         Text("+ NFC")
                     }
+                }
                 }
             }
         }
