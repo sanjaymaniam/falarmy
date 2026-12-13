@@ -174,6 +174,26 @@ class AlarmActivity : ComponentActivity() {
         }
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (AlarmForegroundService.ringingState.value.isRinging) {
+            AlarmForegroundService.sendAction(
+                this,
+                AlarmForegroundService.ACTION_BRING_TO_FRONT
+            )
+        }
+    }
+
+    override fun onDestroy() {
+        if (AlarmForegroundService.ringingState.value.isRinging && !isChangingConfigurations) {
+            AlarmForegroundService.sendAction(
+                this,
+                AlarmForegroundService.ACTION_BRING_TO_FRONT
+            )
+        }
+        super.onDestroy()
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (isVolumeKey(keyCode) && AlarmForegroundService.ringingState.value.isRinging) {
             return true

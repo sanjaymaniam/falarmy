@@ -5,8 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
@@ -68,6 +70,16 @@ class AlarmForegroundService : Service() {
     private var tts: TextToSpeech? = null
     private var ttsReady: Boolean = false
     private var wakeLock: PowerManager.WakeLock? = null
+    private var screenReceiverRegistered: Boolean = false
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val alarmId = _ringingState.value.alarm?.id ?: return
+            if (_ringingState.value.isRinging) {
+                launchAlarmActivity(alarmId)
+            }
+        }
+    }
 
     private var originalAlarmVolume: Int? = null
     private var currentPlayerVolume: Float = 1f
@@ -93,6 +105,17 @@ class AlarmForegroundService : Service() {
             ACTION_RESTORE_AUDIO -> setAudioDucked(false)
             ACTION_REPORT_INTERACTION -> reportMissionInteraction()
             ACTION_ADVANCE_MISSION -> advanceMission()
+            ACTION_BRING_TO_FRONT -> {
+                val alarmId = _ringingState.value.alarm?.id
+                if (alarmId != null && _ringingState.value.isRinging) {
+                    serviceScope.launch {
+                        delay(250L)
+                        if (_ringingState.value.isRinging) {
+                            launchAlarmActivity(alarmId)
+                        }
+                    }
+                }
+            }
         }
         return START_STICKY
     }
@@ -169,6 +192,7 @@ class AlarmForegroundService : Service() {
                 startSpokenTimeAnnouncer(speakIntervalSec, use24Hour)
             }
 
+            registerScreenReceiver()
             launchAlarmActivity(alarm.id)
         }
     }
@@ -454,7 +478,9 @@ class AlarmForegroundService : Service() {
 
     private fun buildNotification(alarmLabel: String, alarmId: Long): Notification {
         val activityIntent = Intent(this, AlarmActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
         }
         val fullScreenPendingIntent = PendingIntent.getActivity(
@@ -467,8 +493,10 @@ class AlarmForegroundService : Service() {
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_alarm)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(alarmLabel)
+            .setContentText("$alarmLabel - Tap to open")
             .setCategory(Notification.CATEGORY_ALARM)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(fullScreenPendingIntent)
@@ -512,7 +540,24 @@ class AlarmForegroundService : Service() {
         wakeLock = null
     }
 
+    private fun registerScreenReceiver() {
+        if (screenReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        registerReceiver(screenReceiver, filter, RECEIVER_NOT_EXPORTED)
+        screenReceiverRegistered = true
+    }
+
+    private fun unregisterScreenReceiver() {
+        if (!screenReceiverRegistered) return
+        runCatching { unregisterReceiver(screenReceiver) }
+        screenReceiverRegistered = false
+    }
+
     private fun stopAlarmAndSelf() {
+        unregisterScreenReceiver()
         stopAudio()
         stopVibration()
         restoreSystemVolume()
@@ -523,6 +568,7 @@ class AlarmForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        unregisterScreenReceiver()
         stopAudio()
         stopVibration()
         restoreSystemVolume()
@@ -546,6 +592,7 @@ class AlarmForegroundService : Service() {
         const val ACTION_RESTORE_AUDIO = "com.foss.clock.ACTION_RESTORE_AUDIO"
         const val ACTION_REPORT_INTERACTION = "com.foss.clock.ACTION_REPORT_INTERACTION"
         const val ACTION_ADVANCE_MISSION = "com.foss.clock.ACTION_ADVANCE_MISSION"
+        const val ACTION_BRING_TO_FRONT = "com.foss.clock.ACTION_BRING_TO_FRONT"
 
         private val _ringingState = MutableStateFlow(RingingState())
         val ringingState: StateFlow<RingingState> = _ringingState.asStateFlow()
