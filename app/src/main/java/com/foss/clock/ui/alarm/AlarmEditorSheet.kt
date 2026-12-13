@@ -34,7 +34,9 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,6 +50,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -75,12 +78,14 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
+import com.foss.clock.domain.alarm.AlarmSoundPreviewPlayer
 import com.foss.clock.domain.mission.Difficulty
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.MissionRunner
 import com.foss.clock.ui.ringing.MathMissionScreen
 import com.foss.clock.ui.ringing.NfcMissionScreen
 import com.foss.clock.ui.ringing.StepMissionScreen
+import com.foss.clock.ui.theme.DestructiveRed
 import com.foss.clock.ui.theme.PixelHaptics
 import com.foss.clock.ui.theme.SurfaceCard
 import com.foss.clock.ui.theme.SurfaceElevated
@@ -100,7 +105,15 @@ fun AlarmEditorSheet(
     val context = LocalContext.current
     val prefs = (context.applicationContext as ClockApplication).container.userPreferences
     val use24HourPref by prefs.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
+    val forceSpeaker by prefs.forceSpeakerForAlarms.collectAsStateWithLifecycle(initialValue = false)
     val scope = rememberCoroutineScope()
+
+    val soundPreviewPlayer = remember(context) { AlarmSoundPreviewPlayer(context, scope) }
+    val previewState by soundPreviewPlayer.state.collectAsStateWithLifecycle()
+
+    DisposableEffect(soundPreviewPlayer) {
+        onDispose { soundPreviewPlayer.stop() }
+    }
 
     val startHour24 = initialAlarm?.hour ?: 7
     var use24Hour by remember { mutableStateOf(use24HourPref) }
@@ -467,6 +480,48 @@ fun AlarmEditorSheet(
                 ) {
                     Text("Vibrate", color = Color.White)
                     Switch(checked = vibrate, onCheckedChange = { vibrate = it })
+                }
+
+                if (previewState.isPlaying) {
+                    Button(
+                        onClick = {
+                            haptics.buttonClick()
+                            soundPreviewPlayer.stop()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = DestructiveRed,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Stop,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
+                        Text("Stop Preview (${previewState.rampProgressPercent}%)")
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = {
+                            haptics.buttonClick()
+                            soundPreviewPlayer.start(
+                                ringtoneUri = ringtoneUri,
+                                volumePercent = volumePercent,
+                                gradualRampSeconds = gradualRampSeconds,
+                                vibrate = vibrate,
+                                forceSpeaker = forceSpeaker
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
+                        Text("Sound Preview")
+                    }
                 }
 
                 // Snooze settings
