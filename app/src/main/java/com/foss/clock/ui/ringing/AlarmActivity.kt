@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +82,9 @@ class AlarmActivity : ComponentActivity() {
 
             val ringingState by AlarmForegroundService.ringingState.collectAsStateWithLifecycle()
             val timerExpiredState by TimerForegroundService.expiredState.collectAsStateWithLifecycle()
+
+            // Block system Back button/gesture while an alarm or mission is active
+            BackHandler(enabled = ringingState.isRinging) {}
 
             var sawActive by remember { mutableStateOf(false) }
             val isAnyActive = ringingState.isRinging || timerExpiredState.isExpired

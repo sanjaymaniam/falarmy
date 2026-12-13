@@ -124,6 +124,9 @@ fun AlarmListScreen(
                         onRequestNotifications = onRequestPostNotifications,
                         onGrantExactAlarms = {
                             context.startActivity(PreflightChecker.exactAlarmSettingsIntent(context))
+                        },
+                        onGrantBatteryUnrestricted = {
+                            context.startActivity(PreflightChecker.batteryOptimizationSettingsIntent())
                         }
                     )
                 }
@@ -232,7 +235,8 @@ private fun PreflightBanner(
     status: PreflightStatus,
     onGrantFullScreenIntent: () -> Unit,
     onRequestNotifications: () -> Unit,
-    onGrantExactAlarms: () -> Unit
+    onGrantExactAlarms: () -> Unit,
+    onGrantBatteryUnrestricted: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -297,6 +301,18 @@ private fun PreflightBanner(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Allow Exact Alarms")
+                    }
+                }
+                if (!status.isIgnoringBatteryOptimizations) {
+                    Button(
+                        onClick = onGrantBatteryUnrestricted,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SurfaceElevated,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Set Battery to Unrestricted")
                     }
                 }
             }
