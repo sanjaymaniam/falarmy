@@ -54,4 +54,51 @@ class NextAlarmCalculatorTest {
         val expected = ZonedDateTime.of(2026, 12, 9, 7, 0, 0, 0, zone).toInstant().toEpochMilli()
         assertEquals(expected, NextAlarmCalculator.computeNextTriggerMillis(alarm, now))
     }
+
+    @Test
+    fun formatTimeUntil_lessThanAMinute() {
+        val now = ZonedDateTime.of(2026, 12, 7, 6, 59, 30, 0, zone)
+        val alarm = AlarmEntity(hour = 7, minute = 0, repeatDaysBitmask = 0)
+
+        assertEquals("Rings in less than a minute", NextAlarmCalculator.formatTimeUntil(alarm, now))
+    }
+
+    @Test
+    fun formatTimeUntil_exactOneMinute() {
+        val now = ZonedDateTime.of(2026, 12, 7, 6, 59, 0, 0, zone)
+        val alarm = AlarmEntity(hour = 7, minute = 0, repeatDaysBitmask = 0)
+
+        assertEquals("Rings in 1 minute", NextAlarmCalculator.formatTimeUntil(alarm, now))
+    }
+
+    @Test
+    fun formatTimeUntil_hoursAndMinutes() {
+        val now = ZonedDateTime.of(2026, 12, 7, 22, 49, 31, 0, zone)
+        val alarm = AlarmEntity(hour = 7, minute = 0, repeatDaysBitmask = 0)
+
+        assertEquals("Rings in 8 hours 10 minutes", NextAlarmCalculator.formatTimeUntil(alarm, now))
+    }
+
+    @Test
+    fun formatTimeUntil_exactOneHour() {
+        val now = ZonedDateTime.of(2026, 12, 7, 6, 0, 0, 0, zone)
+        val alarm = AlarmEntity(hour = 7, minute = 0, repeatDaysBitmask = 0)
+
+        assertEquals("Rings in 1 hour", NextAlarmCalculator.formatTimeUntil(alarm, now))
+    }
+
+    @Test
+    fun formatTimeUntil_daysHoursMinutesWithSkip() {
+        val now = ZonedDateTime.of(2026, 12, 7, 6, 30, 0, 0, zone) // Monday 06:30
+        val monWedBitmask = (1 shl 0) or (1 shl 2) // Mon + Wed
+        val alarm = AlarmEntity(
+            hour = 7,
+            minute = 0,
+            repeatDaysBitmask = monWedBitmask,
+            skipNextOccurrence = true
+        )
+
+        // Skips Mon 07:00, next is Wed 07:00 -> 2 days 0 hours 30 minutes
+        assertEquals("Rings in 2 days 30 minutes", NextAlarmCalculator.formatTimeUntil(alarm, now))
+    }
 }

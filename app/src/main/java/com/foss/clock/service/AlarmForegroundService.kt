@@ -172,6 +172,7 @@ class AlarmForegroundService : Service() {
                 activeMissionIndex = existingMissionIndex.coerceIn(0, missions.size),
                 snoozeCount = snoozeCount
             )
+            PowerMenuGuardController.enableForRinging(this@AlarmForegroundService)
 
             val forceSpeaker = container.userPreferences.getForceSpeakerForAlarmsOnce()
             val speakIntervalSec = container.userPreferences.speakTimeIntervalSeconds.first()
@@ -527,6 +528,7 @@ class AlarmForegroundService : Service() {
         restoreSystemVolume()
         releaseWakeLock()
         _ringingState.value = RingingState()
+        PowerMenuGuardController.disableAfterRinging(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -538,6 +540,7 @@ class AlarmForegroundService : Service() {
         restoreSystemVolume()
         releaseWakeLock()
         _ringingState.value = RingingState()
+        PowerMenuGuardController.disableAfterRinging(this)
         serviceScope.cancel()
         super.onDestroy()
     }

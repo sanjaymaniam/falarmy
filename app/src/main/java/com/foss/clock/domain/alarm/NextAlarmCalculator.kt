@@ -48,4 +48,35 @@ object NextAlarmCalculator {
         val fallback = if (baseToday.isAfter(now)) baseToday else baseToday.plusDays(1)
         return fallback.toInstant().toEpochMilli()
     }
+
+    /**
+     * Formats a human-readable countdown string (e.g. "Rings in 7 hours 30 minutes")
+     * from [now] until [alarm]'s next scheduled trigger.
+     */
+    fun formatTimeUntil(
+        alarm: AlarmEntity,
+        now: ZonedDateTime = ZonedDateTime.now()
+    ): String {
+        val triggerMillis = computeNextTriggerMillis(alarm, now)
+        return formatDurationUntil(triggerMillis, now.toInstant().toEpochMilli())
+    }
+
+    fun formatDurationUntil(triggerAtMillis: Long, nowMillis: Long): String {
+        val diffMillis = (triggerAtMillis - nowMillis).coerceAtLeast(0L)
+        val totalMinutes = diffMillis / 60_000L
+        if (totalMinutes < 1L) {
+            return "Rings in less than a minute"
+        }
+
+        val days = totalMinutes / (24L * 60L)
+        val hours = (totalMinutes % (24L * 60L)) / 60L
+        val minutes = totalMinutes % 60L
+
+        val parts = buildList {
+            if (days > 0L) add("$days ${if (days == 1L) "day" else "days"}")
+            if (hours > 0L) add("$hours ${if (hours == 1L) "hour" else "hours"}")
+            if (minutes > 0L) add("$minutes ${if (minutes == 1L) "minute" else "minutes"}")
+        }
+        return "Rings in ${parts.joinToString(" ")}"
+    }
 }

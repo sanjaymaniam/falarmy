@@ -323,7 +323,7 @@ private fun PreflightBanner(
                         Text("Set Battery to Unrestricted")
                     }
                 }
-                if (!status.isPowerMenuGuardEnabled) {
+                if (!status.isPowerMenuGuardReady) {
                     Button(
                         onClick = onEnablePowerGuard,
                         colors = ButtonDefaults.buttonColors(

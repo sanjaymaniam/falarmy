@@ -81,6 +81,7 @@ import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
 import com.foss.clock.domain.alarm.AlarmSoundPreviewPlayer
 import com.foss.clock.domain.alarm.BundledAlarmSounds
+import com.foss.clock.domain.alarm.NextAlarmCalculator
 import com.foss.clock.domain.mission.Difficulty
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.MissionRunner
@@ -92,7 +93,9 @@ import com.foss.clock.ui.theme.PixelHaptics
 import com.foss.clock.ui.theme.SurfaceCard
 import com.foss.clock.ui.theme.SurfaceElevated
 import com.foss.clock.ui.theme.TrueBlack
+import java.time.ZonedDateTime
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val DAY_LABELS = listOf("M", "T", "W", "T", "F", "S", "S")
@@ -132,11 +135,7 @@ fun AlarmEditorSheet(
 
     LaunchedEffect(use24HourPref) {
         if (use24Hour != use24HourPref) {
-            val current24 = if (use24Hour) {
-                (hourText.toIntOrNull() ?: 0).coerceIn(0, 23)
-            } else {
-                to24Hour((hourText.toIntOrNull() ?: 12).coerceIn(1, 12), isPm)
-            }
+            val current24 = resolveHour24(hourText, use24Hour, isPm)
             use24Hour = use24HourPref
             isPm = current24 >= 12
             hourText = if (use24HourPref) {
@@ -148,6 +147,14 @@ fun AlarmEditorSheet(
     }
     var repeatMask by remember { mutableIntStateOf(initialAlarm?.repeatDaysBitmask ?: 0) }
     var skipNext by remember { mutableStateOf(initialAlarm?.skipNextOccurrence ?: false) }
+
+    var now by remember { mutableStateOf(ZonedDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1_000L)
+            now = ZonedDateTime.now()
+        }
+    }
     var label by remember { mutableStateOf(initialAlarm?.label ?: "") }
     var ringtoneUri by remember { mutableStateOf(initialAlarm?.ringtoneUri) }
     var volumePercent by remember { mutableIntStateOf(initialAlarm?.volumePercent ?: 85) }
@@ -226,11 +233,7 @@ fun AlarmEditorSheet(
                     Button(
                         onClick = {
                             haptics.buttonClick()
-                            val hour = if (use24Hour) {
-                                (hourText.toIntOrNull() ?: 0).coerceIn(0, 23)
-                            } else {
-                                to24Hour((hourText.toIntOrNull() ?: 12).coerceIn(1, 12), isPm)
-                            }
+                            val hour = resolveHour24(hourText, use24Hour, isPm)
                             val minute = (minuteText.toIntOrNull() ?: 0).coerceIn(0, 59)
                             val entity = AlarmEntity(
                                 id = initialAlarm?.id ?: 0L,
@@ -267,12 +270,21 @@ fun AlarmEditorSheet(
                         .padding(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                val previewAlarm = AlarmEntity(
+                    hour = resolveHour24(hourText, use24Hour, isPm),
+                    minute = (minuteText.toIntOrNull() ?: 0).coerceIn(0, 59),
+                    repeatDaysBitmask = repeatMask,
+                    skipNextOccurrence = if (repeatMask == 0) false else skipNext
+                )
+                val timeUntilText = NextAlarmCalculator.formatTimeUntil(previewAlarm, now)
+
                 // Styled Time Clock Card (12h AM/PM or 24h Airport Time)
                 AlarmTimeClockCard(
                     hourText = hourText,
                     minuteText = minuteText,
                     use24Hour = use24Hour,
                     isPm = isPm,
+                    timeUntilText = timeUntilText,
                     onHourChange = { raw ->
                         val digits = raw.filter(Char::isDigit).take(2)
                         val maxHour = if (use24Hour) 23 else 12
@@ -296,11 +308,7 @@ fun AlarmEditorSheet(
                     },
                     onToggleFormat = { next24Hour ->
                         haptics.buttonClick()
-                        val current24 = if (use24Hour) {
-                            (hourText.toIntOrNull() ?: 0).coerceIn(0, 23)
-                        } else {
-                            to24Hour((hourText.toIntOrNull() ?: 12).coerceIn(1, 12), isPm)
-                        }
+                        val current24 = resolveHour24(hourText, use24Hour, isPm)
                         use24Hour = next24Hour
                         isPm = current24 >= 12
                         hourText = if (next24Hour) {
@@ -911,6 +919,7 @@ private fun AlarmTimeClockCard(
     minuteText: String,
     use24Hour: Boolean,
     isPm: Boolean,
+    timeUntilText: String,
     onHourChange: (String) -> Unit,
     onMinuteChange: (String) -> Unit,
     onSelectPm: (Boolean) -> Unit,
@@ -1000,6 +1009,15 @@ private fun AlarmTimeClockCard(
                 }
             }
         }
+
+        Text(
+            text = timeUntilText,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -1100,6 +1118,14 @@ private fun AmPmPill(
             fontWeight = FontWeight.Bold,
             color = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFFB8B8C2)
         )
+    }
+}
+
+private fun resolveHour24(hourText: String, use24Hour: Boolean, isPm: Boolean): Int {
+    return if (use24Hour) {
+        (hourText.toIntOrNull() ?: 0).coerceIn(0, 23)
+    } else {
+        to24Hour((hourText.toIntOrNull() ?: 12).coerceIn(1, 12), isPm)
     }
 }
 

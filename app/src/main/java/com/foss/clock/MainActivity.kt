@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.domain.alarm.PreflightChecker
 import com.foss.clock.service.AlarmForegroundService
+import com.foss.clock.service.PowerMenuGuardController
 import com.foss.clock.service.TimerForegroundService
 import com.foss.clock.ui.alarm.AlarmListScreen
 import com.foss.clock.ui.ringing.AlarmActivity
@@ -64,6 +65,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!AlarmForegroundService.ringingState.value.isRinging) {
+            PowerMenuGuardController.disableAfterRinging(this)
+        }
         if (AlarmForegroundService.ringingState.value.isRinging ||
             TimerForegroundService.expiredState.value.isExpired
         ) {

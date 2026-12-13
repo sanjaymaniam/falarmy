@@ -13,6 +13,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.core.content.ContextCompat
+import com.foss.clock.service.PowerMenuGuardController
 import com.foss.clock.service.PowerMenuGuardService
 
 data class PreflightStatus(
@@ -20,14 +21,18 @@ data class PreflightStatus(
     val hasPostNotifications: Boolean,
     val canScheduleExactAlarms: Boolean,
     val isIgnoringBatteryOptimizations: Boolean,
-    val isPowerMenuGuardEnabled: Boolean
+    val isPowerMenuGuardEnabled: Boolean,
+    val hasWriteSecureSettings: Boolean = false
 ) {
+    val isPowerMenuGuardReady: Boolean
+        get() = isPowerMenuGuardEnabled || hasWriteSecureSettings
+
     val allCriticalGranted: Boolean
         get() = canUseFullScreenIntent &&
             hasPostNotifications &&
             canScheduleExactAlarms &&
             isIgnoringBatteryOptimizations &&
-            isPowerMenuGuardEnabled
+            isPowerMenuGuardReady
 }
 
 /**
@@ -48,13 +53,15 @@ object PreflightChecker {
         val exactAlarmsGranted = alarmManager.canScheduleExactAlarms()
         val batteryUnrestricted = powerManager.isIgnoringBatteryOptimizations(context.packageName)
         val powerGuardEnabled = isAccessibilityServiceEnabled(context)
+        val writeSecureSettings = PowerMenuGuardController.hasWriteSecureSettings(context)
 
         return PreflightStatus(
             canUseFullScreenIntent = fullScreenGranted,
             hasPostNotifications = notificationsGranted,
             canScheduleExactAlarms = exactAlarmsGranted,
             isIgnoringBatteryOptimizations = batteryUnrestricted,
-            isPowerMenuGuardEnabled = powerGuardEnabled
+            isPowerMenuGuardEnabled = powerGuardEnabled,
+            hasWriteSecureSettings = writeSecureSettings
         )
     }
 

@@ -280,10 +280,13 @@ fun SettingsSheet(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                val guardEnabled = remember { PreflightChecker.check(context).isPowerMenuGuardEnabled }
+                val status = remember { PreflightChecker.check(context) }
                 Text(
-                    if (guardEnabled) "Power-Off Guard: Enabled (Accessibility)"
-                    else "Enable Power-Off Guard (Accessibility)"
+                    when {
+                        status.hasWriteSecureSettings -> "Power-Off Guard: Auto-Toggle (GPay Safe)"
+                        status.isPowerMenuGuardEnabled -> "Power-Off Guard: Enabled (Accessibility)"
+                        else -> "Enable Power-Off Guard (Accessibility)"
+                    }
                 )
             }
 
