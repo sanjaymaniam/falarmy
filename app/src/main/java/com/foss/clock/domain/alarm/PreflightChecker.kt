@@ -1,6 +1,7 @@
 package com.foss.clock.domain.alarm
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.ComponentName
@@ -10,6 +11,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import androidx.core.content.ContextCompat
 import com.foss.clock.service.PowerMenuGuardService
 
@@ -57,12 +59,29 @@ object PreflightChecker {
     }
 
     private fun isAccessibilityServiceEnabled(context: Context): Boolean {
-        val expectedComponent = ComponentName(context, PowerMenuGuardService::class.java).flattenToString()
+        val expectedComponent = ComponentName(context, PowerMenuGuardService::class.java)
+        val accessibilityManager = context.getSystemService(AccessibilityManager::class.java)
+        val enabledByManager = accessibilityManager
+            ?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            ?.any { info ->
+                val serviceInfo = info.resolveInfo?.serviceInfo
+                serviceInfo != null &&
+                    serviceInfo.packageName == expectedComponent.packageName &&
+                    serviceInfo.name == expectedComponent.className
+            } == true
+        if (enabledByManager) return true
+
         val enabledServices = Settings.Secure.getString(
             context.contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ) ?: return false
-        return enabledServices.split(':').any { it.equals(expectedComponent, ignoreCase = true) }
+        return enabledServices.split(':').any { entry ->
+            val trimmed = entry.trim()
+            val parsed = ComponentName.unflattenFromString(trimmed)
+            parsed == expectedComponent ||
+                trimmed.equals(expectedComponent.flattenToString(), ignoreCase = true) ||
+                trimmed.equals(expectedComponent.flattenToShortString(), ignoreCase = true)
+        }
     }
 
     fun fullScreenIntentSettingsIntent(context: Context): Intent =

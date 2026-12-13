@@ -710,10 +710,25 @@ fun AlarmEditorSheet(
     if (showSoundPicker) {
         AlarmSoundPickerDialog(
             initialUri = ringtoneUri,
+            isPlaying = previewState.isPlaying,
             haptics = haptics,
+            onPreviewSound = { previewUri ->
+                soundPreviewPlayer.start(
+                    ringtoneUri = previewUri,
+                    volumePercent = volumePercent,
+                    gradualRampSeconds = 0,
+                    vibrate = false,
+                    forceSpeaker = forceSpeaker
+                )
+            },
+            onStopPreview = { soundPreviewPlayer.stop() },
             onPickCustomAudio = { audioPickerLauncher.launch(arrayOf("audio/*")) },
-            onDismiss = { showSoundPicker = false },
+            onDismiss = {
+                soundPreviewPlayer.stop()
+                showSoundPicker = false
+            },
             onSave = { updatedUri ->
+                soundPreviewPlayer.stop()
                 ringtoneUri = updatedUri
                 showSoundPicker = false
             }
@@ -1107,15 +1122,34 @@ private fun to24Hour(hour12: Int, isPm: Boolean): Int {
 @Composable
 private fun AlarmSoundPickerDialog(
     initialUri: String?,
+    isPlaying: Boolean,
     haptics: PixelHaptics,
+    onPreviewSound: (String?) -> Unit,
+    onStopPreview: () -> Unit,
     onPickCustomAudio: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (String?) -> Unit
 ) {
+    val defaultSoundKey = "__default__"
     val initialSelection = remember(initialUri) { BundledAlarmSounds.parseSelection(initialUri) }
     var randomMode by remember { mutableStateOf(initialSelection.isRandom) }
+    var previewingUri by remember { mutableStateOf<String?>(null) }
     val selectedUris = remember {
         mutableStateListOf<String>().apply { addAll(initialSelection.uris) }
+    }
+
+    LaunchedEffect(Unit) {
+        onStopPreview()
+    }
+
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) {
+            previewingUri = null
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { onStopPreview() }
     }
 
     Dialog(
@@ -1197,6 +1231,7 @@ private fun AlarmSoundPickerDialog(
                     }
 
                     // Default system alarm option
+                    val isDefaultPreviewing = isPlaying && previewingUri == defaultSoundKey
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1208,17 +1243,37 @@ private fun AlarmSoundPickerDialog(
                                 haptics.buttonClick()
                                 randomMode = false
                                 selectedUris.clear()
+                                if (isDefaultPreviewing) {
+                                    onStopPreview()
+                                    previewingUri = null
+                                } else {
+                                    previewingUri = defaultSoundKey
+                                    onPreviewSound(null)
+                                }
                             }
                             .padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text("Default Alarm Sound", color = Color.White, fontWeight = FontWeight.Medium)
                             Text("System default alarm tone", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9A9AA6))
                         }
-                        if (selectedUris.isEmpty()) {
-                            Text("Selected", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isDefaultPreviewing) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Stop,
+                                    contentDescription = "Stop preview",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            if (selectedUris.isEmpty()) {
+                                Text("Selected", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            }
                         }
                     }
 
@@ -1231,6 +1286,7 @@ private fun AlarmSoundPickerDialog(
 
                     BundledAlarmSounds.tracks.forEach { track ->
                         val isSelected = track.uriToken in selectedUris
+                        val isTrackPreviewing = isPlaying && previewingUri == track.uriToken
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1239,11 +1295,27 @@ private fun AlarmSoundPickerDialog(
                                 .clickable {
                                     haptics.buttonClick()
                                     if (randomMode) {
-                                        if (isSelected) selectedUris.remove(track.uriToken)
-                                        else selectedUris.add(track.uriToken)
+                                        if (isSelected) {
+                                            selectedUris.remove(track.uriToken)
+                                            if (isTrackPreviewing) {
+                                                onStopPreview()
+                                                previewingUri = null
+                                            }
+                                        } else {
+                                            selectedUris.add(track.uriToken)
+                                            previewingUri = track.uriToken
+                                            onPreviewSound(track.uriToken)
+                                        }
                                     } else {
                                         selectedUris.clear()
                                         selectedUris.add(track.uriToken)
+                                        if (isTrackPreviewing) {
+                                            onStopPreview()
+                                            previewingUri = null
+                                        } else {
+                                            previewingUri = track.uriToken
+                                            onPreviewSound(track.uriToken)
+                                        }
                                     }
                                 }
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1258,21 +1330,43 @@ private fun AlarmSoundPickerDialog(
                                     color = Color(0xFF9A9AA6)
                                 )
                             }
-                            if (randomMode) {
-                                Checkbox(
-                                    checked = isSelected,
-                                    onCheckedChange = { checked ->
-                                        haptics.buttonClick()
-                                        if (checked && !isSelected) selectedUris.add(track.uriToken)
-                                        else if (!checked) selectedUris.remove(track.uriToken)
-                                    }
-                                )
-                            } else if (isSelected) {
-                                Text(
-                                    text = "Selected",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (isTrackPreviewing) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Stop,
+                                        contentDescription = "Stop preview",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                if (randomMode) {
+                                    Checkbox(
+                                        checked = isSelected,
+                                        onCheckedChange = { checked ->
+                                            haptics.buttonClick()
+                                            if (checked && !isSelected) {
+                                                selectedUris.add(track.uriToken)
+                                                previewingUri = track.uriToken
+                                                onPreviewSound(track.uriToken)
+                                            } else if (!checked) {
+                                                selectedUris.remove(track.uriToken)
+                                                if (isTrackPreviewing) {
+                                                    onStopPreview()
+                                                    previewingUri = null
+                                                }
+                                            }
+                                        }
+                                    )
+                                } else if (isSelected) {
+                                    Text(
+                                        text = "Selected",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                         }
                     }
