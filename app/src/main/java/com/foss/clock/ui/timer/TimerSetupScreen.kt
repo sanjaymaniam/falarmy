@@ -294,18 +294,8 @@ private fun WheelColumn(
     val totalVirtualItems = rangeSize * 1000
     val middleBase = (totalVirtualItems / 2) - ((totalVirtualItems / 2) % rangeSize)
 
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = middleBase + value)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = middleBase + value - 1)
     val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
-    val scope = rememberCoroutineScope()
-
-    // Sync external value changes (e.g. preset tap)
-    LaunchedEffect(value) {
-        val currentMod = listState.firstVisibleItemIndex % rangeSize
-        if (currentMod != value) {
-            val target = listState.firstVisibleItemIndex - currentMod + value
-            scope.launch { listState.scrollToItem(target) }
-        }
-    }
 
     val centerIndex by remember {
         derivedStateOf {
@@ -315,6 +305,17 @@ private fun WheelColumn(
     }
 
     var lastTickValue by remember { mutableIntStateOf(value) }
+
+    // Sync external value changes (e.g. preset tap or direct entry) without fighting user scroll
+    LaunchedEffect(value) {
+        val currentCenterValue = (listState.firstVisibleItemIndex + 1) % rangeSize
+        if (currentCenterValue != value && !listState.isScrollInProgress) {
+            lastTickValue = value
+            val targetFirstVisible = (listState.firstVisibleItemIndex + 1) - currentCenterValue + value - 1
+            listState.scrollToItem(targetFirstVisible)
+        }
+    }
+
     LaunchedEffect(centerIndex) {
         val snappedValue = centerIndex % rangeSize
         if (snappedValue != lastTickValue) {
