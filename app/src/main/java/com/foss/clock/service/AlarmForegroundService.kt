@@ -19,6 +19,8 @@ import android.os.PowerManager
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.VibratorManager
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import com.foss.clock.R
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
@@ -37,6 +39,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.LocalTime
+import java.util.Locale
 import kotlin.math.roundToInt
 
 data class RingingState(
@@ -59,6 +63,9 @@ class AlarmForegroundService : Service() {
     private var mediaPlayer: MediaPlayer? = null
     private var rampJob: Job? = null
     private var duckGraceJob: Job? = null
+    private var ttsJob: Job? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady: Boolean = false
     private var wakeLock: PowerManager.WakeLock? = null
 
     private var originalAlarmVolume: Int? = null
@@ -150,10 +157,15 @@ class AlarmForegroundService : Service() {
             )
 
             val forceSpeaker = container.userPreferences.getForceSpeakerForAlarmsOnce()
+            val speakIntervalSec = container.userPreferences.speakTimeIntervalSeconds.first()
+            val use24Hour = container.userPreferences.use24HourFormat.first()
             overrideSystemVolume(alarm.volumePercent)
             startAudio(alarm, forceSpeaker)
             if (alarm.vibrate) {
                 startVibration()
+            }
+            if (speakIntervalSec > 0) {
+                startSpokenTimeAnnouncer(speakIntervalSec, use24Hour)
             }
 
             launchAlarmActivity(alarm.id)
@@ -323,6 +335,7 @@ class AlarmForegroundService : Service() {
         rampJob = null
         duckGraceJob?.cancel()
         duckGraceJob = null
+        stopSpokenTimeAnnouncer()
         mediaPlayer?.let { player ->
             runCatching {
                 if (player.isPlaying) player.stop()
@@ -330,6 +343,89 @@ class AlarmForegroundService : Service() {
             player.release()
         }
         mediaPlayer = null
+    }
+
+    private fun startSpokenTimeAnnouncer(intervalSeconds: Int, use24Hour: Boolean) {
+        stopSpokenTimeAnnouncer()
+        ttsReady = false
+        val speechAttrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+
+        val engine = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts?.language = Locale.getDefault()
+                tts?.setAudioAttributes(speechAttrs)
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {
+                        if (!isDucked) {
+                            val duckedVol = (currentPlayerVolume * 0.15f).coerceAtMost(0.15f)
+                            mediaPlayer?.setVolume(duckedVol, duckedVol)
+                        }
+                    }
+
+                    override fun onDone(utteranceId: String?) {
+                        if (!isDucked) {
+                            mediaPlayer?.setVolume(currentPlayerVolume, currentPlayerVolume)
+                        }
+                    }
+
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) {
+                        if (!isDucked) {
+                            mediaPlayer?.setVolume(currentPlayerVolume, currentPlayerVolume)
+                        }
+                    }
+                })
+                ttsReady = true
+            }
+        }
+        tts = engine
+
+        ttsJob = serviceScope.launch {
+            // Brief initial delay so TTS engine finishes binding and ringtone establishes
+            delay(3_000L)
+            while (isActive) {
+                if (ttsReady) {
+                    val phrase = buildTimePhrase(LocalTime.now(), use24Hour)
+                    tts?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "falarmy_time_${System.currentTimeMillis()}")
+                }
+                delay(intervalSeconds * 1000L)
+            }
+        }
+    }
+
+    private fun stopSpokenTimeAnnouncer() {
+        ttsJob?.cancel()
+        ttsJob = null
+        ttsReady = false
+        tts?.let { engine ->
+            runCatching {
+                engine.stop()
+                engine.shutdown()
+            }
+        }
+        tts = null
+    }
+
+    private fun buildTimePhrase(now: LocalTime, use24Hour: Boolean): String {
+        val minuteText = when {
+            now.minute == 0 -> "o'clock"
+            now.minute < 10 -> "oh ${now.minute}"
+            else -> "${now.minute}"
+        }
+        return if (use24Hour) {
+            "The time is ${now.hour} $minuteText"
+        } else {
+            val hour12 = when {
+                now.hour == 0 -> 12
+                now.hour > 12 -> now.hour - 12
+                else -> now.hour
+            }
+            val period = if (now.hour < 12) "AM" else "PM"
+            "The time is $hour12 $minuteText $period"
+        }
     }
 
     private fun startVibration() {

@@ -48,6 +48,10 @@ class UserPreferences(deviceProtectedContext: Context) {
         prefs[KEY_MUTE_GRACE_SECONDS] ?: 15
     }
 
+    val speakTimeIntervalSeconds: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[KEY_SPEAK_TIME_INTERVAL_SECONDS] ?: 0
+    }
+
     val activeAlarmId: Flow<Long?> = dataStore.data.map { prefs ->
         prefs[KEY_ACTIVE_ALARM_ID]
     }
@@ -113,6 +117,10 @@ class UserPreferences(deviceProtectedContext: Context) {
         dataStore.edit { prefs -> prefs[KEY_MUTE_GRACE_SECONDS] = seconds.coerceIn(5, 60) }
     }
 
+    suspend fun setSpeakTimeIntervalSeconds(seconds: Int) {
+        dataStore.edit { prefs -> prefs[KEY_SPEAK_TIME_INTERVAL_SECONDS] = seconds.coerceAtLeast(0) }
+    }
+
     companion object {
         val KEY_USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
         val KEY_ACCENT_COLOR_NAME = stringPreferencesKey("accent_color_name")
@@ -121,6 +129,7 @@ class UserPreferences(deviceProtectedContext: Context) {
         val KEY_SHOW_MINI_TIMER = booleanPreferencesKey("show_mini_timer")
         val KEY_AUTO_START_PRESETS = booleanPreferencesKey("auto_start_presets")
         val KEY_MUTE_GRACE_SECONDS = intPreferencesKey("mute_grace_seconds")
+        val KEY_SPEAK_TIME_INTERVAL_SECONDS = intPreferencesKey("speak_time_interval_seconds")
         val KEY_ACTIVE_ALARM_ID = longPreferencesKey("active_alarm_id")
         val KEY_ACTIVE_MISSION_INDEX = intPreferencesKey("active_mission_index")
     }
