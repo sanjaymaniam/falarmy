@@ -56,17 +56,45 @@ object MathGenerator {
     }
 
     private fun generateHard(random: Random): MathProblem {
-        val a = random.nextInt(11, 30)
-        val b = random.nextInt(3, 10)
-        val product = a * b
-        val isAdd = random.nextBoolean()
-        return if (isAdd) {
-            val c = random.nextInt(10, 100)
-            MathProblem("($a × $b) + $c", product + c)
-        } else {
-            val maxC = (product - 1).coerceAtLeast(10)
-            val c = if (maxC <= 10) 10 else random.nextInt(10, minOf(100, maxC + 1))
-            MathProblem("($a × $b) - $c", product - c)
+        return when (random.nextInt(4)) {
+            0 -> { // 2-digit × 2-digit
+                val a = random.nextInt(12, 50)
+                val b = random.nextInt(12, 40)
+                MathProblem("$a × $b", a * b)
+            }
+            1 -> { // Compound (a × b) ± c
+                val a = random.nextInt(12, 40)
+                val b = random.nextInt(4, 10)
+                val product = a * b
+                val isAdd = random.nextBoolean()
+                if (isAdd) {
+                    val c = random.nextInt(15, 100)
+                    MathProblem("($a × $b) + $c", product + c)
+                } else {
+                    val maxC = (product - 1).coerceAtLeast(15)
+                    val c = if (maxC <= 15) 15 else random.nextInt(15, minOf(100, maxC + 1))
+                    MathProblem("($a × $b) - $c", product - c)
+                }
+            }
+            2 -> { // 3-term 2-digit arithmetic
+                val a = random.nextInt(25, 100)
+                val b = random.nextInt(25, 100)
+                val sum = a + b
+                if (random.nextBoolean()) {
+                    val c = random.nextInt(25, 100)
+                    MathProblem("$a + $b + $c", sum + c)
+                } else {
+                    val c = random.nextInt(15, minOf(100, sum))
+                    MathProblem("$a + $b - $c", sum - c)
+                }
+            }
+            else -> { // Clean integer division + offset
+                val divisor = random.nextInt(4, 16)
+                val quotient = random.nextInt(12, 50)
+                val dividend = divisor * quotient
+                val offset = random.nextInt(10, 60)
+                MathProblem("($dividend ÷ $divisor) + $offset", quotient + offset)
+            }
         }
     }
 }

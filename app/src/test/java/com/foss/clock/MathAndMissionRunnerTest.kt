@@ -24,6 +24,20 @@ class MathAndMissionRunnerTest {
     }
 
     @Test
+    fun mathGenerator_hardIncludesTwoDigitMultiplicationAndDivision() {
+        val rng = Random(7)
+        val problems = List(80) { MathGenerator.generate(Difficulty.HARD, rng) }
+        assertTrue(
+            "Expected 2-digit x 2-digit problem in HARD",
+            problems.any { !it.expression.contains("(") && it.expression.contains("×") }
+        )
+        assertTrue(
+            "Expected division problem in HARD",
+            problems.any { it.expression.contains("÷") }
+        )
+    }
+
+    @Test
     fun missionRunner_advancesThroughChainToCompletion() {
         val missions = listOf(
             MissionConfig.StepCount(targetSteps = 25),
