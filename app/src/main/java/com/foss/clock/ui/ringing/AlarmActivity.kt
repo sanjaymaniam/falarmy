@@ -47,6 +47,7 @@ import com.foss.clock.service.AlarmForegroundService
 import com.foss.clock.service.RingingState
 import com.foss.clock.service.TimerExpiredState
 import com.foss.clock.service.TimerForegroundService
+import com.foss.clock.ui.theme.AccentPreset
 import com.foss.clock.ui.theme.FalarmyTheme
 import com.foss.clock.ui.theme.PixelHaptics
 import com.foss.clock.ui.theme.SurfaceElevated
@@ -74,11 +75,9 @@ class AlarmActivity : ComponentActivity() {
         val haptics = (application as ClockApplication).container.haptics
 
         setContent {
-            val useDynamicColor by (application as ClockApplication)
-                .container
-                .userPreferences
-                .useDynamicColor
-                .collectAsStateWithLifecycle(initialValue = true)
+            val prefs = (application as ClockApplication).container.userPreferences
+            val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "DYNAMIC")
+            val use24Hour by prefs.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
 
             val ringingState by AlarmForegroundService.ringingState.collectAsStateWithLifecycle()
             val timerExpiredState by TimerForegroundService.expiredState.collectAsStateWithLifecycle()
@@ -93,7 +92,7 @@ class AlarmActivity : ComponentActivity() {
                 }
             }
 
-            FalarmyTheme(useDynamicColor = useDynamicColor) {
+            FalarmyTheme(accentPreset = AccentPreset.fromName(accentName)) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = TrueBlack
@@ -101,6 +100,7 @@ class AlarmActivity : ComponentActivity() {
                     if (ringingState.isRinging) {
                         AlarmRingingRoot(
                             state = ringingState,
+                            use24Hour = use24Hour,
                             haptics = haptics,
                             onSnooze = {
                                 haptics.buttonClick()
@@ -281,6 +281,7 @@ private fun TimerExpiredScreen(
 @Composable
 private fun AlarmRingingRoot(
     state: RingingState,
+    use24Hour: Boolean,
     haptics: PixelHaptics,
     onSnooze: () -> Unit,
     onDismiss: () -> Unit,
@@ -296,6 +297,7 @@ private fun AlarmRingingRoot(
     if (!hasMissions || !inMissionFlow) {
         AlarmRingingIdleView(
             state = state,
+            use24Hour = use24Hour,
             hasMissions = hasMissions,
             onSnooze = onSnooze,
             onPrimaryAction = {
@@ -392,6 +394,7 @@ private fun AlarmRingingRoot(
 @Composable
 private fun AlarmRingingIdleView(
     state: RingingState,
+    use24Hour: Boolean,
     hasMissions: Boolean,
     onSnooze: () -> Unit,
     onPrimaryAction: () -> Unit
@@ -404,7 +407,9 @@ private fun AlarmRingingIdleView(
         }
     }
 
-    val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
+    val timeFormatter = remember(use24Hour) {
+        DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "hh:mm a")
+    }
     val alarm = state.alarm
     val canSnooze = alarm != null && state.snoozeCount < alarm.maxSnoozeCount
 

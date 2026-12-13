@@ -33,6 +33,7 @@ import com.foss.clock.domain.alarm.PreflightChecker
 import com.foss.clock.service.TimerForegroundService
 import com.foss.clock.ui.alarm.AlarmListScreen
 import com.foss.clock.ui.settings.SettingsSheet
+import com.foss.clock.ui.theme.AccentPreset
 import com.foss.clock.ui.theme.FalarmyTheme
 import com.foss.clock.ui.theme.TrueBlack
 import com.foss.clock.ui.timer.TimerScreen
@@ -49,10 +50,10 @@ class MainActivity : ComponentActivity() {
         val userPreferences = (application as ClockApplication).container.userPreferences
 
         setContent {
-            val useDynamicColor by userPreferences.useDynamicColor.collectAsStateWithLifecycle(
-                initialValue = true
+            val accentName by userPreferences.accentColorName.collectAsStateWithLifecycle(
+                initialValue = "DYNAMIC"
             )
-            FalarmyTheme(useDynamicColor = useDynamicColor) {
+            FalarmyTheme(accentPreset = AccentPreset.fromName(accentName)) {
                 FalarmyRoot(initialTab = initialTab)
             }
         }

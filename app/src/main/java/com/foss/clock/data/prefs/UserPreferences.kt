@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -21,6 +22,14 @@ class UserPreferences(deviceProtectedContext: Context) {
 
     val useDynamicColor: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_USE_DYNAMIC_COLOR] ?: true
+    }
+
+    val accentColorName: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_ACCENT_COLOR_NAME] ?: if (prefs[KEY_USE_DYNAMIC_COLOR] == false) "LILAC" else "DYNAMIC"
+    }
+
+    val use24HourFormat: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_USE_24_HOUR_FORMAT] ?: false
     }
 
     val forceSpeakerForAlarms: Flow<Boolean> = dataStore.data.map { prefs ->
@@ -77,6 +86,17 @@ class UserPreferences(deviceProtectedContext: Context) {
         dataStore.edit { prefs -> prefs[KEY_USE_DYNAMIC_COLOR] = enabled }
     }
 
+    suspend fun setAccentColorName(name: String) {
+        dataStore.edit { prefs ->
+            prefs[KEY_ACCENT_COLOR_NAME] = name
+            prefs[KEY_USE_DYNAMIC_COLOR] = (name == "DYNAMIC")
+        }
+    }
+
+    suspend fun setUse24HourFormat(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_USE_24_HOUR_FORMAT] = enabled }
+    }
+
     suspend fun setForceSpeakerForAlarms(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[KEY_FORCE_SPEAKER] = enabled }
     }
@@ -95,6 +115,8 @@ class UserPreferences(deviceProtectedContext: Context) {
 
     companion object {
         val KEY_USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
+        val KEY_ACCENT_COLOR_NAME = stringPreferencesKey("accent_color_name")
+        val KEY_USE_24_HOUR_FORMAT = booleanPreferencesKey("use_24_hour_format")
         val KEY_FORCE_SPEAKER = booleanPreferencesKey("force_speaker_for_alarms")
         val KEY_SHOW_MINI_TIMER = booleanPreferencesKey("show_mini_timer")
         val KEY_AUTO_START_PRESETS = booleanPreferencesKey("auto_start_presets")

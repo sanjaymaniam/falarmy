@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -46,16 +48,20 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +72,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
 import com.foss.clock.domain.mission.Difficulty
 import com.foss.clock.domain.mission.MissionConfig
@@ -78,6 +86,7 @@ import com.foss.clock.ui.theme.SurfaceCard
 import com.foss.clock.ui.theme.SurfaceElevated
 import com.foss.clock.ui.theme.TrueBlack
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 private val DAY_LABELS = listOf("M", "T", "W", "T", "F", "S", "S")
 
@@ -89,12 +98,38 @@ fun AlarmEditorSheet(
     onSave: (AlarmEntity) -> Unit
 ) {
     val context = LocalContext.current
+    val prefs = (context.applicationContext as ClockApplication).container.userPreferences
+    val use24HourPref by prefs.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
+    val scope = rememberCoroutineScope()
 
+    val startHour24 = initialAlarm?.hour ?: 7
+    var use24Hour by remember { mutableStateOf(use24HourPref) }
+    var isPm by remember { mutableStateOf(startHour24 >= 12) }
     var hourText by remember {
-        mutableStateOf(String.format("%02d", initialAlarm?.hour ?: 7))
+        mutableStateOf(
+            if (use24HourPref) String.format("%02d", startHour24)
+            else String.format("%02d", to12Hour(startHour24))
+        )
     }
     var minuteText by remember {
         mutableStateOf(String.format("%02d", initialAlarm?.minute ?: 0))
+    }
+
+    LaunchedEffect(use24HourPref) {
+        if (use24Hour != use24HourPref) {
+            val current24 = if (use24Hour) {
+                (hourText.toIntOrNull() ?: 0).coerceIn(0, 23)
+            } else {
+                to24Hour((hourText.toIntOrNull() ?: 12).coerceIn(1, 12), isPm)
+            }
+            use24Hour = use24HourPref
+            isPm = current24 >= 12
+            hourText = if (use24HourPref) {
+                String.format("%02d", current24)
+            } else {
+                String.format("%02d", to12Hour(current24))
+            }
+        }
     }
     var repeatMask by remember { mutableIntStateOf(initialAlarm?.repeatDaysBitmask ?: 0) }
     var skipNext by remember { mutableStateOf(initialAlarm?.skipNextOccurrence ?: false) }
@@ -170,7 +205,11 @@ fun AlarmEditorSheet(
                     Button(
                         onClick = {
                             haptics.buttonClick()
-                            val hour = (hourText.toIntOrNull() ?: 0).coerceIn(0, 23)
+                            val hour = if (use24Hour) {
+                                (hourText.toIntOrNull() ?: 0).coerceIn(0, 23)
+                            } else {
+                                to24Hour((hourText.toIntOrNull() ?: 12).coerceIn(1, 12), isPm)
+                            }
                             val minute = (minuteText.toIntOrNull() ?: 0).coerceIn(0, 59)
                             val entity = AlarmEntity(
                                 id = initialAlarm?.id ?: 0L,
@@ -207,66 +246,50 @@ fun AlarmEditorSheet(
                         .padding(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                // Direct Numeric Time Input (HH : MM)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = hourText,
-                        onValueChange = { raw ->
-                            val digits = raw.filter(Char::isDigit).take(2)
-                            hourText = if (digits.length == 2 && (digits.toIntOrNull() ?: 0) > 23) {
-                                "23"
-                            } else {
-                                digits
-                            }
-                        },
-                        label = { Text("Hour (0-23)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = TextStyle(
-                            fontSize = 36.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        modifier = Modifier.width(120.dp)
-                    )
-                    Text(
-                        text = ":",
-                        style = TextStyle(
-                            fontSize = 40.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        ),
-                        modifier = Modifier.padding(horizontal = 12.dp)
-                    )
-                    OutlinedTextField(
-                        value = minuteText,
-                        onValueChange = { raw ->
-                            val digits = raw.filter(Char::isDigit).take(2)
-                            minuteText = if (digits.length == 2 && (digits.toIntOrNull() ?: 0) > 59) {
-                                "59"
-                            } else {
-                                digits
-                            }
-                        },
-                        label = { Text("Min (0-59)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = TextStyle(
-                            fontSize = 36.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        modifier = Modifier.width(120.dp)
-                    )
-                }
+                // Styled Time Clock Card (12h AM/PM or 24h Airport Time)
+                AlarmTimeClockCard(
+                    hourText = hourText,
+                    minuteText = minuteText,
+                    use24Hour = use24Hour,
+                    isPm = isPm,
+                    onHourChange = { raw ->
+                        val digits = raw.filter(Char::isDigit).take(2)
+                        val maxHour = if (use24Hour) 23 else 12
+                        hourText = if (digits.length == 2 && (digits.toIntOrNull() ?: 0) > maxHour) {
+                            maxHour.toString()
+                        } else {
+                            digits
+                        }
+                    },
+                    onMinuteChange = { raw ->
+                        val digits = raw.filter(Char::isDigit).take(2)
+                        minuteText = if (digits.length == 2 && (digits.toIntOrNull() ?: 0) > 59) {
+                            "59"
+                        } else {
+                            digits
+                        }
+                    },
+                    onSelectPm = { pm ->
+                        haptics.buttonClick()
+                        isPm = pm
+                    },
+                    onToggleFormat = { next24Hour ->
+                        haptics.buttonClick()
+                        val current24 = if (use24Hour) {
+                            (hourText.toIntOrNull() ?: 0).coerceIn(0, 23)
+                        } else {
+                            to24Hour((hourText.toIntOrNull() ?: 12).coerceIn(1, 12), isPm)
+                        }
+                        use24Hour = next24Hour
+                        isPm = current24 >= 12
+                        hourText = if (next24Hour) {
+                            String.format("%02d", current24)
+                        } else {
+                            String.format("%02d", to12Hour(current24))
+                        }
+                        scope.launch { prefs.setUse24HourFormat(next24Hour) }
+                    }
+                )
 
                 // Weekday repeat chips (Mon..Sun)
                 Row(
@@ -694,5 +717,219 @@ private fun MissionConfigRow(
             )
             Text("Preview Mission")
         }
+    }
+}
+
+@Composable
+private fun AlarmTimeClockCard(
+    hourText: String,
+    minuteText: String,
+    use24Hour: Boolean,
+    isPm: Boolean,
+    onHourChange: (String) -> Unit,
+    onMinuteChange: (String) -> Unit,
+    onSelectPm: (Boolean) -> Unit,
+    onToggleFormat: (Boolean) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(SurfaceCard)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (use24Hour) "Airport Time (24h)" else "12-Hour Time",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color(0xFFB8B8C2)
+            )
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SurfaceElevated)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                FormatPill(
+                    label = "AM/PM",
+                    selected = !use24Hour,
+                    onClick = { onToggleFormat(false) }
+                )
+                FormatPill(
+                    label = "24h",
+                    selected = use24Hour,
+                    onClick = { onToggleFormat(true) }
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TimeDigitTile(
+                value = hourText,
+                hint = if (use24Hour) "HH" else "12",
+                onValueChange = onHourChange
+            )
+
+            Text(
+                text = ":",
+                style = TextStyle(
+                    fontSize = 46.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    fontFeatureSettings = "tnum"
+                ),
+                modifier = Modifier.padding(horizontal = 10.dp)
+            )
+
+            TimeDigitTile(
+                value = minuteText,
+                hint = "00",
+                onValueChange = onMinuteChange
+            )
+
+            if (!use24Hour) {
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AmPmPill(
+                        label = "AM",
+                        selected = !isPm,
+                        onClick = { onSelectPm(false) }
+                    )
+                    AmPmPill(
+                        label = "PM",
+                        selected = isPm,
+                        onClick = { onSelectPm(true) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimeDigitTile(
+    value: String,
+    hint: String,
+    onValueChange: (String) -> Unit
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val borderColor = if (isFocused) MaterialTheme.colorScheme.primary else Color(0xFF2E2E36)
+
+    Box(
+        modifier = Modifier
+            .size(width = 102.dp, height = 88.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(SurfaceElevated)
+            .border(width = 2.dp, color = borderColor, shape = RoundedCornerShape(20.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            textStyle = TextStyle(
+                fontSize = 46.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                fontFeatureSettings = "tnum"
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { isFocused = it.isFocused },
+            decorationBox = { innerTextField ->
+                Box(contentAlignment = Alignment.Center) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = hint,
+                            style = TextStyle(
+                                fontSize = 46.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF565660),
+                                fontFeatureSettings = "tnum"
+                            )
+                        )
+                    }
+                    innerTextField()
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun FormatPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(13.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFFB8B8C2)
+        )
+    }
+}
+
+@Composable
+private fun AmPmPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .width(56.dp)
+            .height(40.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primary else SurfaceElevated)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFFB8B8C2)
+        )
+    }
+}
+
+private fun to12Hour(hour24: Int): Int = when {
+    hour24 == 0 -> 12
+    hour24 > 12 -> hour24 - 12
+    else -> hour24
+}
+
+private fun to24Hour(hour12: Int, isPm: Boolean): Int {
+    val clamped = hour12.coerceIn(1, 12)
+    return when {
+        !isPm && clamped == 12 -> 0
+        isPm && clamped == 12 -> 12
+        isPm -> clamped + 12
+        else -> clamped
     }
 }

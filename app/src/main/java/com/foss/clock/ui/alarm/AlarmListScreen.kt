@@ -71,6 +71,7 @@ fun AlarmListScreen(
     val container = (context.applicationContext as ClockApplication).container
     val alarmDao = container.database.alarmDao()
     val alarms by alarmDao.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    val use24Hour by container.userPreferences.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
     val scope = rememberCoroutineScope()
 
     var showEditor by remember { mutableStateOf(false) }
@@ -176,6 +177,7 @@ fun AlarmListScreen(
                 items(alarms, key = { it.id }) { alarm ->
                     AlarmCard(
                         alarm = alarm,
+                        use24Hour = use24Hour,
                         onClick = {
                             container.haptics.buttonClick()
                             editingAlarm = alarm
@@ -305,6 +307,7 @@ private fun PreflightBanner(
 @Composable
 private fun AlarmCard(
     alarm: AlarmEntity,
+    use24Hour: Boolean,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit
@@ -312,6 +315,19 @@ private fun AlarmCard(
     val missions = remember(alarm.missionsJson) { MissionRunner.parseMissions(alarm.missionsJson) }
     val repeatSummary = remember(alarm.repeatDaysBitmask, alarm.skipNextOccurrence) {
         formatRepeatSummary(alarm.repeatDaysBitmask, alarm.skipNextOccurrence)
+    }
+    val formattedTime = remember(alarm.hour, alarm.minute, use24Hour) {
+        if (use24Hour) {
+            String.format("%02d:%02d", alarm.hour, alarm.minute)
+        } else {
+            val hour12 = when {
+                alarm.hour == 0 -> 12
+                alarm.hour > 12 -> alarm.hour - 12
+                else -> alarm.hour
+            }
+            val period = if (alarm.hour < 12) "AM" else "PM"
+            String.format("%02d:%02d %s", hour12, alarm.minute, period)
+        }
     }
 
     Card(
@@ -330,7 +346,7 @@ private fun AlarmCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = String.format("%02d:%02d", alarm.hour, alarm.minute),
+                    text = formattedTime,
                     style = TextStyle(
                         fontSize = 36.sp,
                         fontWeight = FontWeight.Bold,

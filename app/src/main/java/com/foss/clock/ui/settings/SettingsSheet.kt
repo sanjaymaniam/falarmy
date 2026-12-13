@@ -5,18 +5,29 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -32,13 +43,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
+import com.foss.clock.ui.theme.AccentPreset
 import com.foss.clock.ui.theme.SurfaceCard
+import com.foss.clock.ui.theme.SurfaceElevated
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,7 +68,9 @@ fun SettingsSheet(
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val useDynamicColor by prefs.useDynamicColor.collectAsStateWithLifecycle(initialValue = true)
+    val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "DYNAMIC")
+    val selectedAccent = AccentPreset.fromName(accentName)
+    val use24Hour by prefs.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
     val forceSpeaker by prefs.forceSpeakerForAlarms.collectAsStateWithLifecycle(initialValue = false)
     val showMiniTimer by prefs.showMiniTimer.collectAsStateWithLifecycle(initialValue = false)
     val autoStartPresets by prefs.autoStartPresets.collectAsStateWithLifecycle(initialValue = false)
@@ -135,11 +151,69 @@ fun SettingsSheet(
                 TextButton(onClick = onDismiss) { Text("Done") }
             }
 
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Accent Color", color = Color.White, fontWeight = FontWeight.Medium)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    AccentPreset.entries.forEach { preset ->
+                        val isSelected = preset == selectedAccent
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.clickable {
+                                container.haptics.buttonClick()
+                                scope.launch { prefs.setAccentColorName(preset.name) }
+                            }
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (preset == AccentPreset.DYNAMIC) SurfaceElevated else preset.primary
+                                    )
+                                    .border(
+                                        width = if (isSelected) 2.5.dp else 1.dp,
+                                        color = if (isSelected) Color.White else Color(0xFF3A3A40),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (preset == AccentPreset.DYNAMIC) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.AutoAwesome,
+                                        contentDescription = preset.label,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                } else if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = preset.label,
+                                        tint = Color.Black,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = preset.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isSelected) Color.White else Color(0xFF9A9AA6)
+                            )
+                        }
+                    }
+                }
+            }
+
             SettingsSwitchRow(
-                title = "Material 3 Dynamic Color",
-                subtitle = "Off uses One UI lilac/violet accent",
-                checked = useDynamicColor,
-                onCheckedChange = { scope.launch { prefs.setUseDynamicColor(it) } }
+                title = "24-Hour (Airport Time)",
+                subtitle = "Off uses 12-hour AM / PM format",
+                checked = use24Hour,
+                onCheckedChange = { scope.launch { prefs.setUse24HourFormat(it) } }
             )
 
             SettingsSwitchRow(
