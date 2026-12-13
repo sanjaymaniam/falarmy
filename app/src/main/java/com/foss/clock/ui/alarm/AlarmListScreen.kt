@@ -139,7 +139,7 @@ fun AlarmListScreen(
                             val testAlarm = AlarmEntity(
                                 hour = now.hour,
                                 minute = now.minute,
-                                label = "5s Reliability Test",
+                                label = "Test Alarm",
                                 gradualRampSeconds = 5,
                                 snoozeMinutes = 1,
                                 maxSnoozeCount = 1,
@@ -160,7 +160,7 @@ fun AlarmListScreen(
                         contentDescription = null,
                         modifier = Modifier.padding(end = 8.dp)
                     )
-                    Text("Schedule 5s Test Alarm")
+                    Text("Test Alarm")
                 }
             }
 
