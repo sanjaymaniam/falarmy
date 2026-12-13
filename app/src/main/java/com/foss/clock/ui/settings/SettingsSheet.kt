@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.domain.alarm.BundledAlarmSounds
+import com.foss.clock.domain.alarm.PreflightChecker
 import com.foss.clock.ui.theme.AccentPreset
 import com.foss.clock.ui.theme.SurfaceCard
 import com.foss.clock.ui.theme.SurfaceElevated
@@ -291,6 +292,19 @@ fun SettingsSheet(
             )
 
             HorizontalDivider(color = Color(0xFF28282E))
+
+            OutlinedButton(
+                onClick = {
+                    context.startActivity(PreflightChecker.accessibilitySettingsIntent())
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val guardEnabled = remember { PreflightChecker.check(context).isPowerMenuGuardEnabled }
+                Text(
+                    if (guardEnabled) "Power-Off Guard: Enabled (Accessibility)"
+                    else "Enable Power-Off Guard (Accessibility)"
+                )
+            }
 
             OutlinedButton(
                 onClick = {

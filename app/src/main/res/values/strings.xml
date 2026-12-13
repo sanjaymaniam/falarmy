@@ -3,4 +3,6 @@
     <string name="app_name">Falarmy</string>
     <string name="tab_alarm">Alarm</string>
     <string name="tab_timer">Timer</string>
+    <string name="accessibility_power_guard_service_label">Falarmy Power-Off Guard</string>
+    <string name="accessibility_power_guard_desc">Dismisses the Power Off menu while an alarm is actively ringing so you cannot silence an alarm by turning off the screen/power menu. Normal phone use is never monitored.</string>
 </resources>

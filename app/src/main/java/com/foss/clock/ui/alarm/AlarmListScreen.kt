@@ -127,6 +127,12 @@ fun AlarmListScreen(
                         },
                         onGrantBatteryUnrestricted = {
                             context.startActivity(PreflightChecker.batteryOptimizationSettingsIntent())
+                        },
+                        onEnablePowerGuard = {
+                            context.startActivity(PreflightChecker.accessibilitySettingsIntent())
+                        },
+                        onOpenAppInfo = {
+                            context.startActivity(PreflightChecker.appDetailsSettingsIntent(context))
                         }
                     )
                 }
@@ -236,7 +242,9 @@ private fun PreflightBanner(
     onGrantFullScreenIntent: () -> Unit,
     onRequestNotifications: () -> Unit,
     onGrantExactAlarms: () -> Unit,
-    onGrantBatteryUnrestricted: () -> Unit
+    onGrantBatteryUnrestricted: () -> Unit,
+    onEnablePowerGuard: () -> Unit,
+    onOpenAppInfo: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -313,6 +321,24 @@ private fun PreflightBanner(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Set Battery to Unrestricted")
+                    }
+                }
+                if (!status.isPowerMenuGuardEnabled) {
+                    Button(
+                        onClick = onEnablePowerGuard,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SurfaceElevated,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Enable Power-Off Guard (Accessibility)")
+                    }
+                    OutlinedButton(
+                        onClick = onOpenAppInfo,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("App Info (Allow Restricted Settings first if greyed out)")
                     }
                 }
             }
