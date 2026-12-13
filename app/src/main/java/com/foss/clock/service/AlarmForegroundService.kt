@@ -51,8 +51,7 @@ data class RingingState(
     val alarm: AlarmEntity? = null,
     val missions: List<MissionConfig> = emptyList(),
     val activeMissionIndex: Int = 0,
-    val snoozeCount: Int = 0,
-    val isAudioDucked: Boolean = false
+    val snoozeCount: Int = 0
 )
 
 /**
@@ -65,7 +64,6 @@ class AlarmForegroundService : Service() {
 
     private var mediaPlayer: MediaPlayer? = null
     private var rampJob: Job? = null
-    private var duckGraceJob: Job? = null
     private var ttsJob: Job? = null
     private var tts: TextToSpeech? = null
     private var ttsReady: Boolean = false
@@ -83,7 +81,6 @@ class AlarmForegroundService : Service() {
 
     private var originalAlarmVolume: Int? = null
     private var currentPlayerVolume: Float = 1f
-    private var isDucked: Boolean = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -101,9 +98,6 @@ class AlarmForegroundService : Service() {
             }
             ACTION_DISMISS_ALARM -> dismissAlarm()
             ACTION_SNOOZE_ALARM -> snoozeAlarm()
-            ACTION_DUCK_AUDIO -> setAudioDucked(true)
-            ACTION_RESTORE_AUDIO -> setAudioDucked(false)
-            ACTION_REPORT_INTERACTION -> reportMissionInteraction()
             ACTION_ADVANCE_MISSION -> advanceMission()
             ACTION_BRING_TO_FRONT -> {
                 val alarmId = _ringingState.value.alarm?.id
@@ -176,8 +170,7 @@ class AlarmForegroundService : Service() {
                 alarm = alarm,
                 missions = missions,
                 activeMissionIndex = existingMissionIndex.coerceIn(0, missions.size),
-                snoozeCount = snoozeCount,
-                isAudioDucked = false
+                snoozeCount = snoozeCount
             )
 
             val forceSpeaker = container.userPreferences.getForceSpeakerForAlarmsOnce()
@@ -234,24 +227,6 @@ class AlarmForegroundService : Service() {
                 )
             }
             stopAlarmAndSelf()
-        }
-    }
-
-    private fun setAudioDucked(ducked: Boolean) {
-        isDucked = ducked
-        _ringingState.value = _ringingState.value.copy(isAudioDucked = ducked)
-        val vol = if (ducked) 0f else currentPlayerVolume
-        mediaPlayer?.setVolume(vol, vol)
-    }
-
-    private fun reportMissionInteraction() {
-        setAudioDucked(true)
-        duckGraceJob?.cancel()
-        duckGraceJob = serviceScope.launch {
-            val container = (application as ClockApplication).container
-            val graceSeconds = container.userPreferences.muteGraceSeconds.first().coerceIn(5, 60)
-            delay(graceSeconds * 1000L)
-            setAudioDucked(false)
         }
     }
 
@@ -313,8 +288,7 @@ class AlarmForegroundService : Service() {
             player.prepare()
             val rampSeconds = alarm.gradualRampSeconds.coerceIn(0, 300)
             currentPlayerVolume = if (rampSeconds > 0) 0.02f else 1.0f
-            val initialVol = if (isDucked) 0f else currentPlayerVolume
-            player.setVolume(initialVol, initialVol)
+            player.setVolume(currentPlayerVolume, currentPlayerVolume)
             player.start()
             mediaPlayer = player
 
@@ -338,9 +312,7 @@ class AlarmForegroundService : Service() {
                 val progress = (elapsed.toFloat() / totalMillis.toFloat()).coerceIn(0f, 1f)
                 // Quadratic curve feels natural on linear hardware volume
                 currentPlayerVolume = 0.02f + 0.98f * (progress * progress)
-                if (!isDucked) {
-                    mediaPlayer?.setVolume(currentPlayerVolume, currentPlayerVolume)
-                }
+                mediaPlayer?.setVolume(currentPlayerVolume, currentPlayerVolume)
                 if (progress >= 1f) break
                 delay(100L)
             }
@@ -356,8 +328,6 @@ class AlarmForegroundService : Service() {
     private fun stopAudio() {
         rampJob?.cancel()
         rampJob = null
-        duckGraceJob?.cancel()
-        duckGraceJob = null
         stopSpokenTimeAnnouncer()
         mediaPlayer?.let { player ->
             runCatching {
@@ -382,23 +352,17 @@ class AlarmForegroundService : Service() {
                 tts?.setAudioAttributes(speechAttrs)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
-                        if (!isDucked) {
-                            val duckedVol = (currentPlayerVolume * 0.15f).coerceAtMost(0.15f)
-                            mediaPlayer?.setVolume(duckedVol, duckedVol)
-                        }
+                        val duckedVol = (currentPlayerVolume * 0.15f).coerceAtMost(0.15f)
+                        mediaPlayer?.setVolume(duckedVol, duckedVol)
                     }
 
                     override fun onDone(utteranceId: String?) {
-                        if (!isDucked) {
-                            mediaPlayer?.setVolume(currentPlayerVolume, currentPlayerVolume)
-                        }
+                        mediaPlayer?.setVolume(currentPlayerVolume, currentPlayerVolume)
                     }
 
                     @Deprecated("Deprecated in Java")
                     override fun onError(utteranceId: String?) {
-                        if (!isDucked) {
-                            mediaPlayer?.setVolume(currentPlayerVolume, currentPlayerVolume)
-                        }
+                        mediaPlayer?.setVolume(currentPlayerVolume, currentPlayerVolume)
                     }
                 })
                 ttsReady = true
@@ -588,9 +552,6 @@ class AlarmForegroundService : Service() {
         const val ACTION_START_ALARM = "com.foss.clock.ACTION_START_ALARM"
         const val ACTION_DISMISS_ALARM = "com.foss.clock.ACTION_DISMISS_ALARM"
         const val ACTION_SNOOZE_ALARM = "com.foss.clock.ACTION_SNOOZE_ALARM"
-        const val ACTION_DUCK_AUDIO = "com.foss.clock.ACTION_DUCK_AUDIO"
-        const val ACTION_RESTORE_AUDIO = "com.foss.clock.ACTION_RESTORE_AUDIO"
-        const val ACTION_REPORT_INTERACTION = "com.foss.clock.ACTION_REPORT_INTERACTION"
         const val ACTION_ADVANCE_MISSION = "com.foss.clock.ACTION_ADVANCE_MISSION"
         const val ACTION_BRING_TO_FRONT = "com.foss.clock.ACTION_BRING_TO_FRONT"
 

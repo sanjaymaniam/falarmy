@@ -120,12 +120,7 @@ class AlarmActivity : ComponentActivity() {
                                     AlarmForegroundService.ACTION_DISMISS_ALARM
                                 )
                             },
-                            onInteraction = {
-                                AlarmForegroundService.sendAction(
-                                    this@AlarmActivity,
-                                    AlarmForegroundService.ACTION_REPORT_INTERACTION
-                                )
-                            },
+                            onInteraction = {},
                             onMissionComplete = {
                                 AlarmForegroundService.sendAction(
                                     this@AlarmActivity,
@@ -368,13 +363,6 @@ private fun AlarmRingingRoot(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary
             )
-            if (state.isAudioDucked) {
-                Text(
-                    text = "Audio muted",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFF8A8A96)
-                )
-            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))

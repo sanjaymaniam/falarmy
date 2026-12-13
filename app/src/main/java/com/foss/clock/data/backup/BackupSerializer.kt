@@ -41,7 +41,6 @@ data class BackupPrefs(
     val forceSpeakerForAlarms: Boolean = false,
     val showMiniTimer: Boolean = false,
     val autoStartPresets: Boolean = false,
-    val muteGraceSeconds: Int = 15,
     val speakTimeIntervalSeconds: Int = 0
 )
 
@@ -101,7 +100,6 @@ class BackupManager(
             forceSpeakerForAlarms = preferences.forceSpeakerForAlarms.first(),
             showMiniTimer = preferences.showMiniTimer.first(),
             autoStartPresets = preferences.autoStartPresets.first(),
-            muteGraceSeconds = preferences.muteGraceSeconds.first(),
             speakTimeIntervalSeconds = preferences.speakTimeIntervalSeconds.first()
         )
         return BackupSerializer.encode(FalarmyBackup(alarms = alarms, presets = presets, prefs = prefs))
@@ -150,7 +148,6 @@ class BackupManager(
         preferences.setForceSpeakerForAlarms(backup.prefs.forceSpeakerForAlarms)
         preferences.setShowMiniTimer(backup.prefs.showMiniTimer)
         preferences.setAutoStartPresets(backup.prefs.autoStartPresets)
-        preferences.setMuteGraceSeconds(backup.prefs.muteGraceSeconds)
         preferences.setSpeakTimeIntervalSeconds(backup.prefs.speakTimeIntervalSeconds)
 
         alarmScheduler.rescheduleAll(importedAlarms)

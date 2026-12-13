@@ -30,8 +30,7 @@ class BackupSerializerTest {
                 useDynamicColor = false,
                 forceSpeakerForAlarms = true,
                 showMiniTimer = true,
-                autoStartPresets = true,
-                muteGraceSeconds = 30
+                autoStartPresets = true
             )
         )
 

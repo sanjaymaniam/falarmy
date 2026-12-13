@@ -77,7 +77,6 @@ fun SettingsSheet(
     val forceSpeaker by prefs.forceSpeakerForAlarms.collectAsStateWithLifecycle(initialValue = false)
     val showMiniTimer by prefs.showMiniTimer.collectAsStateWithLifecycle(initialValue = false)
     val autoStartPresets by prefs.autoStartPresets.collectAsStateWithLifecycle(initialValue = false)
-    val muteGraceSeconds by prefs.muteGraceSeconds.collectAsStateWithLifecycle(initialValue = 15)
     val speakTimeInterval by prefs.speakTimeIntervalSeconds.collectAsStateWithLifecycle(initialValue = 0)
 
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -241,24 +240,6 @@ fun SettingsSheet(
                             selected = speakTimeInterval == sec,
                             onClick = { scope.launch { prefs.setSpeakTimeIntervalSeconds(sec) } },
                             label = { Text(if (sec == 0) "Off" else "${sec}s") }
-                        )
-                    }
-                }
-            }
-
-            Column {
-                Text("Mission Mute Grace Window", color = Color.White, fontWeight = FontWeight.Medium)
-                Text(
-                    text = "Duck alarm audio while interacting with a mission",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF9A9AA6)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(5, 15, 30, 60).forEach { sec ->
-                        FilterChip(
-                            selected = muteGraceSeconds == sec,
-                            onClick = { scope.launch { prefs.setMuteGraceSeconds(sec) } },
-                            label = { Text("${sec}s") }
                         )
                     }
                 }
