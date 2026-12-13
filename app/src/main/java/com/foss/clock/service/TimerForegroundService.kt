@@ -445,14 +445,18 @@ class TimerForegroundService : Service() {
                 val max = timer.totalDurationMillis.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                 val elapsed = (timer.totalDurationMillis - remainingMillis).coerceIn(0L, max.toLong()).toInt()
                 val progressStyle = Notification.ProgressStyle()
+                    .addProgressSegment(Notification.ProgressStyle.Segment(max))
                     .setProgress(elapsed)
                     .setStyledByProgress(true)
                 builder.setStyle(progressStyle)
-                builder.setRequestPromotedOngoing(true)
             }
         }
 
-        return builder.build()
+        val notification = builder.build()
+        if (Build.VERSION.SDK_INT >= 36 && timer != null) {
+            notification.flags = notification.flags or Notification.FLAG_PROMOTED_ONGOING
+        }
+        return notification
     }
 
     private fun ensureChannels() {
