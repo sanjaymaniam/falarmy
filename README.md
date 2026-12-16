@@ -1,8 +1,28 @@
-# Falarmy
+<div align="center">
+  <img src="docs/logo.png" width="120" alt="Falarmy App Icon" />
+  <h1>Falarmy</h1>
+  <p>
+    A privacy-first, 100% offline, open-source Android clock application engineered for the Google Pixel 10 Pro.<br />
+    Combines an Alarmy-style mission-based alarm clock (Math, NFC, Step Count) with a One UI-inspired Timer in a true-black OLED Material 3 interface.
+  </p>
 
-A privacy-first, 100% offline, open-source Android clock application engineered for the Google Pixel 10 Pro. Combines an Alarmy-style mission-based alarm clock (Math, NFC, Step Count) with a One UI-inspired Timer in a true-black OLED Material 3 interface.
+  <p>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL-3.0-or-later" /></a>
+    <img src="https://img.shields.io/badge/Android-15%2B%20(API%2035%2B)-3DDC84?logo=android&logoColor=white" alt="Android 15+ (API 35+)" />
+    <img src="https://img.shields.io/badge/Kotlin-2.1.20-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.1.20" />
+    <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
+    <img src="https://img.shields.io/badge/Version-0.1.0-8AA381" alt="Version 0.1.0" />
+    <img src="https://img.shields.io/badge/Offline-100%25%20%7C%20Zero%20Telemetry-244225" alt="100% Offline, Zero Telemetry" />
+  </p>
 
-See [spec.md](spec.md) for the full product and technical specification.
+  <p>
+    <a href="#what-falarmy-offers">Features</a> •
+    <a href="#requirements--build">Build</a> •
+    <a href="#package-structure">Architecture</a> •
+    <a href="#audio-credits">Credits</a> •
+    <a href="spec.md">Spec</a>
+  </p>
+</div>
 
 ## What Falarmy Offers
 
@@ -66,11 +86,19 @@ Set durations quickly with a scroll-wheel picker and one-tap preset circles (suc
   </tr>
 </table>
 
-## Requirements
+## Requirements & Build
 
 - **Android SDK:** `compileSdk = 36`, `minSdk = 35`, `targetSdk = 36`
 - **JDK:** 17+
 - **Dependencies:** Zero Google Play Services, zero analytics/telemetry, zero ads
+
+```bash
+# Run unit tests and build the debug APK
+./gradlew testDebugUnitTest assembleDebug
+
+# Install to a connected device
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
 
 ## Package Structure
 
