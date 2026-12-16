@@ -43,7 +43,6 @@ import com.foss.clock.domain.mission.NfcMatcher
 import com.foss.clock.domain.mission.findActivity
 import com.foss.clock.ui.theme.DestructiveRed
 import com.foss.clock.ui.theme.PixelHaptics
-import com.foss.clock.ui.theme.SurfaceCard
 import kotlinx.coroutines.delay
 
 @Composable
@@ -136,7 +135,7 @@ fun NfcMissionScreen(
             modifier = Modifier
                 .size(160.dp)
                 .clip(CircleShape)
-                .background(SurfaceCard)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
                 .border(3.dp, ringColor, CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -153,7 +152,7 @@ fun NfcMissionScreen(
         Text(
             text = if (isLocked) "Unlock to Scan NFC Tag" else "Scan NFC Tag",
             style = MaterialTheme.typography.headlineSmall,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onBackground,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center
         )
@@ -169,7 +168,7 @@ fun NfcMissionScreen(
                 "Hold your Pixel against: $expectedLabels"
             },
             style = MaterialTheme.typography.bodyMedium,
-            color = if (wrongTagError) DestructiveRed else Color(0xFFB8B8C2),
+            color = if (wrongTagError) DestructiveRed else MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
 

@@ -54,10 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.foss.clock.data.db.TimerPresetEntity
 import com.foss.clock.domain.timer.TimerEngine
 import com.foss.clock.ui.common.MicrowaveTimeState
-import com.foss.clock.ui.theme.DimmedDigit
 import com.foss.clock.ui.theme.PixelHaptics
-import com.foss.clock.ui.theme.SurfaceCard
-import com.foss.clock.ui.theme.SurfaceElevated
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -95,11 +92,11 @@ fun TimerSetupScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center
             ) {
-                Text("Hours", style = MaterialTheme.typography.labelMedium, color = Color(0xFF8A8A96), modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
+                Text("Hours", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
                 Spacer(modifier = Modifier.width(16.dp))
-                Text("Minutes", style = MaterialTheme.typography.labelMedium, color = Color(0xFF8A8A96), modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
+                Text("Minutes", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
                 Spacer(modifier = Modifier.width(16.dp))
-                Text("Seconds", style = MaterialTheme.typography.labelMedium, color = Color(0xFF8A8A96), modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
+                Text("Seconds", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(
@@ -115,7 +112,7 @@ fun TimerSetupScreen(
                 )
                 Text(
                     text = ":",
-                    style = TextStyle(fontSize = 42.sp, fontWeight = FontWeight.Bold, color = Color.White),
+                    style = TextStyle(fontSize = 42.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground),
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
                 WheelColumn(
@@ -127,7 +124,7 @@ fun TimerSetupScreen(
                 )
                 Text(
                     text = ":",
-                    style = TextStyle(fontSize = 42.sp, fontWeight = FontWeight.Bold, color = Color.White),
+                    style = TextStyle(fontSize = 42.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground),
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
                 WheelColumn(
@@ -151,7 +148,7 @@ fun TimerSetupScreen(
                     modifier = Modifier
                         .size(84.dp)
                         .clip(CircleShape)
-                        .background(SurfaceCard)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
                         .combinedClickable(
                             onClick = {
                                 haptics.buttonClick()
@@ -188,7 +185,7 @@ fun TimerSetupScreen(
                             style = TextStyle(
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontFeatureSettings = "tnum"
                             )
                         )
@@ -212,8 +209,8 @@ fun TimerSetupScreen(
                         .height(56.dp),
                     shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = SurfaceCard,
-                        contentColor = Color.White
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     )
                 ) {
                     Text("Cancel", style = MaterialTheme.typography.titleMedium)
@@ -351,7 +348,11 @@ private fun WheelColumn(
                     style = TextStyle(
                         fontSize = if (isCenter) 48.sp else 34.sp,
                         fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isCenter) Color.White else DimmedDigit,
+                        color = if (isCenter) {
+                            MaterialTheme.colorScheme.onBackground
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                        },
                         fontFeatureSettings = "tnum"
                     )
                 )
@@ -373,7 +374,11 @@ private fun DirectTimeEntryDialog(
         mutableStateOf(MicrowaveTimeState.fromHms(initialHours, initialMinutes, initialSeconds))
     }
     val (h, m, s) = state.rawHms()
-    val readoutColor = if (state.hasEdited) Color.White else Color(0xFF8A8A96)
+    val readoutColor = if (state.hasEdited) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -430,7 +435,7 @@ private fun DirectTimeEntryDialog(
                             modifier = Modifier
                                 .size(64.dp)
                                 .clip(CircleShape)
-                                .background(SurfaceElevated)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .clickable {
                                     haptics.buttonClick()
                                     state = state.clear()
@@ -441,7 +446,7 @@ private fun DirectTimeEntryDialog(
                                 text = "CLR",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFB8B8C2)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
@@ -457,7 +462,7 @@ private fun DirectTimeEntryDialog(
                             modifier = Modifier
                                 .size(64.dp)
                                 .clip(CircleShape)
-                                .background(SurfaceElevated)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .clickable {
                                     haptics.buttonClick()
                                     state = state.backspace()
@@ -467,7 +472,7 @@ private fun DirectTimeEntryDialog(
                             Icon(
                                 imageVector = Icons.Outlined.Backspace,
                                 contentDescription = "Backspace",
-                                tint = Color.White
+                                tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -507,7 +512,7 @@ private fun KeypadUnitReadout(
         Text(
             text = unit,
             style = MaterialTheme.typography.labelMedium,
-            color = Color(0xFF8A8A96),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 2.dp, bottom = 4.dp)
         )
     }
@@ -522,7 +527,7 @@ private fun KeypadDigitButton(
         modifier = Modifier
             .size(64.dp)
             .clip(CircleShape)
-            .background(SurfaceElevated)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -531,7 +536,7 @@ private fun KeypadDigitButton(
             style = TextStyle(
                 fontSize = 24.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontFeatureSettings = "tnum"
             )
         )

@@ -9,6 +9,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,8 +53,7 @@ import com.foss.clock.service.TimerForegroundService
 import com.foss.clock.ui.theme.AccentPreset
 import com.foss.clock.ui.theme.FalarmyTheme
 import com.foss.clock.ui.theme.PixelHaptics
-import com.foss.clock.ui.theme.SurfaceElevated
-import com.foss.clock.ui.theme.TrueBlack
+import com.foss.clock.ui.theme.ThemeMode
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
@@ -79,6 +79,33 @@ class AlarmActivity : ComponentActivity() {
         setContent {
             val prefs = (application as ClockApplication).container.userPreferences
             val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "LILAC")
+            val themeModeName by prefs.themeModeName.collectAsStateWithLifecycle(initialValue = "SYSTEM")
+            val themeMode = ThemeMode.fromName(themeModeName)
+            val isDark = when (themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+            }
+            LaunchedEffect(isDark) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (isDark) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    },
+                    navigationBarStyle = if (isDark) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    }
+                )
+            }
             val use24Hour by prefs.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
 
             val ringingState by AlarmForegroundService.ringingState.collectAsStateWithLifecycle()
@@ -97,10 +124,13 @@ class AlarmActivity : ComponentActivity() {
                 }
             }
 
-            FalarmyTheme(accentPreset = AccentPreset.fromName(accentName)) {
+            FalarmyTheme(
+                themeMode = themeMode,
+                accentPreset = AccentPreset.fromName(accentName)
+            ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = TrueBlack
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     if (ringingState.isRinging) {
                         AlarmRingingRoot(
@@ -161,7 +191,7 @@ class AlarmActivity : ComponentActivity() {
                             contentAlignment = Alignment.Center
                         ) {
                             TextButton(onClick = { finish() }) {
-                                Text("Close", color = Color(0xFFB8B8C2))
+                                Text("Close", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -239,7 +269,7 @@ private fun TimerExpiredScreen(
             Text(
                 text = state.label.ifBlank { "Timer" },
                 style = MaterialTheme.typography.headlineSmall,
-                color = Color(0xFFB8B8C2)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
@@ -247,7 +277,7 @@ private fun TimerExpiredScreen(
                 style = TextStyle(
                     fontSize = 68.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontFeatureSettings = "tnum"
                 )
             )
@@ -270,8 +300,8 @@ private fun TimerExpiredScreen(
                     .height(60.dp),
                 shape = RoundedCornerShape(30.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = SurfaceElevated,
-                    contentColor = Color.White
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface
                 )
             ) {
                 Text("Restart", style = MaterialTheme.typography.titleMedium)
@@ -398,7 +428,7 @@ private fun AlarmRingingRoot(
             Text(
                 text = "Can't complete mission?",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF6E6E78)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -442,7 +472,7 @@ private fun AlarmRingingIdleView(
                 style = TextStyle(
                     fontSize = 76.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontFeatureSettings = "tnum"
                 )
             )
@@ -450,7 +480,7 @@ private fun AlarmRingingIdleView(
             Text(
                 text = alarm?.label?.ifBlank { "Alarm" } ?: "Alarm",
                 style = MaterialTheme.typography.headlineSmall,
-                color = Color(0xFFB8B8C2)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
@@ -466,8 +496,8 @@ private fun AlarmRingingIdleView(
                         .height(60.dp),
                     shape = RoundedCornerShape(30.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = SurfaceElevated,
-                        contentColor = Color.White
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     )
                 ) {
                     Text(

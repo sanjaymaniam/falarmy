@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +60,7 @@ import com.foss.clock.ui.ringing.AlarmActivity
 import com.foss.clock.ui.settings.SettingsSheet
 import com.foss.clock.ui.theme.AccentPreset
 import com.foss.clock.ui.theme.FalarmyTheme
-import com.foss.clock.ui.theme.TrueBlack
+import com.foss.clock.ui.theme.ThemeMode
 import com.foss.clock.ui.timer.TimerScreen
 
 class MainActivity : ComponentActivity() {
@@ -76,7 +78,39 @@ class MainActivity : ComponentActivity() {
             val accentName by userPreferences.accentColorName.collectAsStateWithLifecycle(
                 initialValue = "LILAC"
             )
-            FalarmyTheme(accentPreset = AccentPreset.fromName(accentName)) {
+            val themeModeName by userPreferences.themeModeName.collectAsStateWithLifecycle(
+                initialValue = "SYSTEM"
+            )
+            val themeMode = ThemeMode.fromName(themeModeName)
+            val isDark = when (themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+            }
+            LaunchedEffect(isDark) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (isDark) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    },
+                    navigationBarStyle = if (isDark) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    }
+                )
+            }
+            FalarmyTheme(
+                themeMode = themeMode,
+                accentPreset = AccentPreset.fromName(accentName)
+            ) {
                 FalarmyRoot(initialTab = initialTab)
             }
         }
@@ -133,7 +167,7 @@ private fun FalarmyRoot(initialTab: Int = 0) {
     }
 
     Scaffold(
-        containerColor = TrueBlack,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             FalarmyBottomBar(
                 selectedTab = selectedTab,
@@ -167,7 +201,7 @@ private fun FalarmyBottomBar(
     selectedTab: Int,
     onSelectTab: (Int) -> Unit
 ) {
-    Surface(color = TrueBlack) {
+    Surface(color = MaterialTheme.colorScheme.background) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

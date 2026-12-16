@@ -100,9 +100,6 @@ import com.foss.clock.ui.ringing.NfcMissionScreen
 import com.foss.clock.ui.ringing.StepMissionScreen
 import com.foss.clock.ui.theme.DestructiveRed
 import com.foss.clock.ui.theme.PixelHaptics
-import com.foss.clock.ui.theme.SurfaceCard
-import com.foss.clock.ui.theme.SurfaceElevated
-import com.foss.clock.ui.theme.TrueBlack
 import java.time.ZonedDateTime
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -218,7 +215,7 @@ fun AlarmEditorSheet(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = TrueBlack
+            color = MaterialTheme.colorScheme.background
         ) {
             Column(
                 modifier = Modifier
@@ -239,7 +236,7 @@ fun AlarmEditorSheet(
                         text = if (initialAlarm == null) "New Alarm" else "Edit Alarm",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                     Button(
                         onClick = {
@@ -271,7 +268,7 @@ fun AlarmEditorSheet(
                     }
                 }
 
-                HorizontalDivider(color = Color(0xFF28282E))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 Column(
                     modifier = Modifier
@@ -332,7 +329,7 @@ fun AlarmEditorSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
-                        .background(SurfaceCard)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -344,13 +341,13 @@ fun AlarmEditorSheet(
                         Text(
                             text = if (repeatMask == 0) "One-off alarm" else "Repeat",
                             style = MaterialTheme.typography.titleSmall,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold
                         )
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(SurfaceElevated)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .padding(3.dp),
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
@@ -388,7 +385,7 @@ fun AlarmEditorSheet(
                                         .size(38.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (selected) MaterialTheme.colorScheme.primary else SurfaceElevated
+                                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
                                         )
                                         .clickable {
                                             haptics.buttonClick()
@@ -398,7 +395,7 @@ fun AlarmEditorSheet(
                                 ) {
                                     Text(
                                         text = dayChar,
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimary else Color.White,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -437,7 +434,7 @@ fun AlarmEditorSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Skip next occurrence", color = Color.White)
+                            Text("Skip next occurrence", color = MaterialTheme.colorScheme.onSurface)
                             Switch(
                                 checked = skipNext,
                                 onCheckedChange = { skipNext = it }
@@ -459,7 +456,7 @@ fun AlarmEditorSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(SurfaceCard)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
                         .clickable {
                             haptics.buttonClick()
                             showSoundPicker = true
@@ -472,16 +469,16 @@ fun AlarmEditorSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Outlined.MusicNote, contentDescription = null, tint = Color.White)
+                        Icon(Icons.Outlined.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                         Column(modifier = Modifier.padding(start = 10.dp)) {
                             Text(
                                 text = "Alarm Sound",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color(0xFF9A9AA6)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 text = BundledAlarmSounds.describeSelection(ringtoneUri),
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -497,7 +494,7 @@ fun AlarmEditorSheet(
                 }
 
                 Column {
-                    Text("Volume: $volumePercent%", color = Color.White)
+                    Text("Volume: $volumePercent%", color = MaterialTheme.colorScheme.onBackground)
                     Slider(
                         value = volumePercent.toFloat(),
                         onValueChange = { volumePercent = it.roundToInt() },
@@ -506,7 +503,7 @@ fun AlarmEditorSheet(
                 }
 
                 Column {
-                    Text("Gradual ramp: ${gradualRampSeconds}s", color = Color.White)
+                    Text("Gradual ramp: ${gradualRampSeconds}s", color = MaterialTheme.colorScheme.onBackground)
                     Slider(
                         value = gradualRampSeconds.toFloat(),
                         onValueChange = { gradualRampSeconds = (it / 5f).roundToInt() * 5 },
@@ -519,7 +516,7 @@ fun AlarmEditorSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Vibrate", color = Color.White)
+                    Text("Vibrate", color = MaterialTheme.colorScheme.onBackground)
                     Switch(checked = vibrate, onCheckedChange = { vibrate = it })
                 }
 
@@ -569,7 +566,7 @@ fun AlarmEditorSheet(
                 Column {
                     Text(
                         text = if (maxSnoozeCount == 0) "Snooze: Disabled" else "Snooze: ${snoozeMinutes}m (max $maxSnoozeCount×)",
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(0, 1, 3, 5).forEach { count ->
@@ -596,7 +593,7 @@ fun AlarmEditorSheet(
                 Column {
                     Text(
                         text = if (wakeUpCheckMinutes == null) "Wake-Up Check: Off" else "Wake-Up Check: ${wakeUpCheckMinutes}m after dismiss",
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(null, 1, 3, 5, 10, 15).forEach { mins ->
@@ -620,7 +617,7 @@ fun AlarmEditorSheet(
                         } else {
                             "Read Current Time Aloud: Every ${speakTimeIntervalSeconds}s"
                         },
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(0, 15, 30, 60).forEach { sec ->
@@ -640,7 +637,7 @@ fun AlarmEditorSheet(
                 Text(
                     text = "Missions (${missions.size})",
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.SemiBold
                 )
 
@@ -787,7 +784,7 @@ private fun MissionPreviewDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = TrueBlack
+            color = MaterialTheme.colorScheme.background
         ) {
             Column(
                 modifier = Modifier
@@ -854,7 +851,7 @@ private fun MissionConfigRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(SurfaceElevated)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -869,23 +866,23 @@ private fun MissionConfigRow(
                     is MissionConfig.StepCount -> "${index + 1}. Step Count (${mission.targetSteps} steps)"
                     is MissionConfig.Nfc -> "${index + 1}. NFC Tag (${mission.allowedTagUids.size} tags)"
                 },
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (index > 0) {
                     IconButton(onClick = onMoveUp, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Outlined.ArrowUpward, contentDescription = "Move up", tint = Color.White)
+                        Icon(Icons.Outlined.ArrowUpward, contentDescription = "Move up", tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
                 if (index < total - 1) {
                     IconButton(onClick = onMoveDown, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Outlined.ArrowDownward, contentDescription = "Move down", tint = Color.White)
+                        Icon(Icons.Outlined.ArrowDownward, contentDescription = "Move down", tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
                 IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Remove", tint = Color(0xFFB8B8C2))
+                    Icon(Icons.Outlined.Close, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -901,7 +898,7 @@ private fun MissionConfigRow(
                         )
                     }
                 }
-                Text("Problems: ${mission.problemCount}", color = Color(0xFFB8B8C2))
+                Text("Problems: ${mission.problemCount}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Slider(
                     value = mission.problemCount.toFloat(),
                     onValueChange = { onUpdate(mission.copy(problemCount = it.roundToInt())) },
@@ -909,7 +906,7 @@ private fun MissionConfigRow(
                 )
             }
             is MissionConfig.StepCount -> {
-                Text("Target steps: ${mission.targetSteps}", color = Color(0xFFB8B8C2))
+                Text("Target steps: ${mission.targetSteps}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Slider(
                     value = mission.targetSteps.toFloat(),
                     onValueChange = {
@@ -923,7 +920,7 @@ private fun MissionConfigRow(
                 val labels = mission.allowedTagUids.joinToString(", ") {
                     mission.tagLabels[it] ?: it
                 }
-                Text("Tags: $labels", color = Color(0xFFB8B8C2))
+                Text("Tags: $labels", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = onEditNfc) {
                     Text("Edit NFC Tags")
                 }
@@ -966,7 +963,7 @@ private fun AlarmTimeClockCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(SurfaceCard)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -978,12 +975,12 @@ private fun AlarmTimeClockCard(
             Text(
                 text = if (use24Hour) "Airport Time (24h)" else "12-Hour Time",
                 style = MaterialTheme.typography.labelLarge,
-                color = Color(0xFFB8B8C2)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
-                    .background(SurfaceElevated)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
@@ -1024,7 +1021,7 @@ private fun AlarmTimeClockCard(
                 style = TextStyle(
                     fontSize = 46.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontFeatureSettings = "tnum"
                 ),
                 modifier = Modifier.padding(horizontal = 10.dp)
@@ -1091,7 +1088,7 @@ private fun TimeDigitTile(
     var isFocused by remember { mutableStateOf(false) }
     var replaceOnNextDigit by remember { mutableStateOf(false) }
     var selection by remember { mutableStateOf(TextRange(value.length)) }
-    val borderColor = if (isFocused) MaterialTheme.colorScheme.primary else Color(0xFF2E2E36)
+    val borderColor = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1104,7 +1101,7 @@ private fun TimeDigitTile(
             Icon(
                 imageVector = Icons.Outlined.KeyboardArrowUp,
                 contentDescription = "Increment",
-                tint = Color(0xFF8A8A96)
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
@@ -1112,7 +1109,7 @@ private fun TimeDigitTile(
             modifier = Modifier
                 .size(width = 102.dp, height = 84.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(SurfaceElevated)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .border(width = 2.dp, color = borderColor, shape = RoundedCornerShape(20.dp)),
             contentAlignment = Alignment.Center
         ) {
@@ -1152,7 +1149,7 @@ private fun TimeDigitTile(
                 textStyle = TextStyle(
                     fontSize = 46.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                     fontFeatureSettings = "tnum"
                 ),
@@ -1185,7 +1182,7 @@ private fun TimeDigitTile(
                                 style = TextStyle(
                                     fontSize = 46.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF565660),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                                     fontFeatureSettings = "tnum"
                                 )
                             )
@@ -1203,7 +1200,7 @@ private fun TimeDigitTile(
             Icon(
                 imageVector = Icons.Outlined.KeyboardArrowDown,
                 contentDescription = "Decrement",
-                tint = Color(0xFF8A8A96)
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1227,7 +1224,7 @@ private fun FormatPill(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFFB8B8C2)
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -1243,7 +1240,7 @@ private fun AmPmPill(
             .width(56.dp)
             .height(40.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primary else SurfaceElevated)
+            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -1251,7 +1248,7 @@ private fun AmPmPill(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFFB8B8C2)
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -1319,7 +1316,7 @@ private fun AlarmSoundPickerDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = TrueBlack
+            color = MaterialTheme.colorScheme.background
         ) {
             Column(
                 modifier = Modifier
@@ -1338,7 +1335,7 @@ private fun AlarmSoundPickerDialog(
                         text = "Alarm Sound",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                     Button(
                         onClick = {
@@ -1350,7 +1347,7 @@ private fun AlarmSoundPickerDialog(
                     }
                 }
 
-                HorizontalDivider(color = Color(0xFF28282E))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 Column(
                     modifier = Modifier
@@ -1364,17 +1361,17 @@ private fun AlarmSoundPickerDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(SurfaceCard)
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Multi-select & Random", color = Color.White, fontWeight = FontWeight.Medium)
+                            Text("Multi-select & Random", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
                             Text(
                                 text = "Pick multiple sounds and play one at random when the alarm rings",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF9A9AA6)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Switch(
@@ -1398,7 +1395,7 @@ private fun AlarmSoundPickerDialog(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
                             .background(
-                                if (selectedUris.isEmpty()) SurfaceElevated else SurfaceCard
+                                if (selectedUris.isEmpty()) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
                             )
                             .clickable {
                                 haptics.buttonClick()
@@ -1417,8 +1414,8 @@ private fun AlarmSoundPickerDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Default Alarm Sound", color = Color.White, fontWeight = FontWeight.Medium)
-                            Text("System default alarm tone", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9A9AA6))
+                            Text("Default Alarm Sound", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+                            Text("System default alarm tone", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1441,7 +1438,7 @@ private fun AlarmSoundPickerDialog(
                     Text(
                         text = "Bundled Sounds",
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color(0xFFB8B8C2),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp)
                     )
 
@@ -1452,7 +1449,7 @@ private fun AlarmSoundPickerDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (isSelected) SurfaceElevated else SurfaceCard)
+                                .background(if (isSelected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer)
                                 .clickable {
                                     haptics.buttonClick()
                                     if (randomMode) {
@@ -1484,11 +1481,11 @@ private fun AlarmSoundPickerDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(track.title, color = Color.White, fontWeight = FontWeight.Medium)
+                                Text(track.title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
                                 Text(
                                     text = "${track.artist} · ${track.license}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFF9A9AA6)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Row(

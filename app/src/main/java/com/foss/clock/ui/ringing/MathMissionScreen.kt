@@ -49,8 +49,6 @@ import com.foss.clock.domain.mission.MathProblem
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.ui.theme.DestructiveRed
 import com.foss.clock.ui.theme.PixelHaptics
-import com.foss.clock.ui.theme.SurfaceCard
-import com.foss.clock.ui.theme.SurfaceElevated
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -105,7 +103,7 @@ fun MathChallengeContent(
     }
 
     val borderColor by animateColorAsState(
-        targetValue = if (isErrorFlash) DestructiveRed else Color(0xFF2E2E36),
+        targetValue = if (isErrorFlash) DestructiveRed else MaterialTheme.colorScheme.outline,
         animationSpec = tween(150),
         label = "math_input_border"
     )
@@ -154,7 +152,7 @@ fun MathChallengeContent(
             Text(
                 text = "Problem ${problemIndex + 1} of $totalProblems",
                 style = MaterialTheme.typography.titleMedium,
-                color = Color(0xFFB8B8C2)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(20.dp))
             Text(
@@ -162,7 +160,7 @@ fun MathChallengeContent(
                 style = TextStyle(
                     fontSize = 44.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontFeatureSettings = "tnum"
                 )
             )
@@ -173,7 +171,7 @@ fun MathChallengeContent(
                     .fillMaxWidth(0.75f)
                     .height(68.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(SurfaceCard)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
                     .border(2.dp, borderColor, RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center
             ) {
@@ -182,7 +180,11 @@ fun MathChallengeContent(
                     style = TextStyle(
                         fontSize = 34.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (input.isEmpty()) Color(0xFF565660) else Color.White,
+                        color = if (input.isEmpty()) {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                         fontFeatureSettings = "tnum"
                     )
                 )
@@ -312,8 +314,8 @@ private fun KeypadButton(
         modifier = modifier.height(64.dp),
         shape = RoundedCornerShape(20.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = SurfaceElevated,
-            contentColor = Color.White
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
         content()

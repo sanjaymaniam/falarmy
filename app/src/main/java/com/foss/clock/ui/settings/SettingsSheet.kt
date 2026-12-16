@@ -18,13 +18,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,8 +62,7 @@ import com.foss.clock.data.db.AlarmEntity
 import com.foss.clock.domain.alarm.BundledAlarmSounds
 import com.foss.clock.domain.alarm.PreflightChecker
 import com.foss.clock.ui.theme.AccentPreset
-import com.foss.clock.ui.theme.SurfaceCard
-import com.foss.clock.ui.theme.SurfaceElevated
+import com.foss.clock.ui.theme.ThemeMode
 import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -85,6 +88,8 @@ fun SettingsSheet(
 
     val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "LILAC")
     val selectedAccent = AccentPreset.fromName(accentName)
+    val themeModeName by prefs.themeModeName.collectAsStateWithLifecycle(initialValue = "SYSTEM")
+    val selectedThemeMode = ThemeMode.fromName(themeModeName)
     val use24Hour by prefs.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
     val forceSpeaker by prefs.forceSpeakerForAlarms.collectAsStateWithLifecycle(initialValue = true)
     val showMiniTimer by prefs.showMiniTimer.collectAsStateWithLifecycle(initialValue = true)
@@ -143,7 +148,7 @@ fun SettingsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SurfaceCard
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
             modifier = Modifier
@@ -161,15 +166,15 @@ fun SettingsSheet(
                     text = "Settings",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 TextButton(onClick = onDismiss) { Text("Done") }
             }
 
             PrimaryTabRow(
                 selectedTabIndex = selectedTab.ordinal,
-                containerColor = SurfaceCard,
-                contentColor = Color.White
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurface
             ) {
                 SettingsTab.entries.forEach { tab ->
                     Tab(
@@ -180,7 +185,7 @@ fun SettingsSheet(
                         },
                         text = { Text(tab.label) },
                         selectedContentColor = MaterialTheme.colorScheme.primary,
-                        unselectedContentColor = Color(0xFF9A9AA6)
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -195,7 +200,65 @@ fun SettingsSheet(
                 when (selectedTab) {
                     SettingsTab.GENERAL -> {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Accent Color", color = Color.White, fontWeight = FontWeight.Medium)
+                            Text("Theme", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                ThemeMode.entries.forEach { mode ->
+                                    val isSelected = mode == selectedThemeMode
+                                    val icon = when (mode) {
+                                        ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
+                                        ThemeMode.LIGHT -> Icons.Outlined.LightMode
+                                        ThemeMode.DARK -> Icons.Outlined.DarkMode
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(
+                                                if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+                                            )
+                                            .clickable {
+                                                container.haptics.buttonClick()
+                                                scope.launch { prefs.setThemeModeName(mode.name) }
+                                            }
+                                            .padding(vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = if (isSelected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = mode.label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Accent Color", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -216,11 +279,19 @@ fun SettingsSheet(
                                                 .size(44.dp)
                                                 .clip(CircleShape)
                                                 .background(
-                                                    if (preset == AccentPreset.DYNAMIC) SurfaceElevated else preset.primary
+                                                    if (preset == AccentPreset.DYNAMIC) {
+                                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                                    } else {
+                                                        preset.primary
+                                                    }
                                                 )
                                                 .border(
                                                     width = if (isSelected) 2.5.dp else 1.dp,
-                                                    color = if (isSelected) Color.White else Color(0xFF3A3A40),
+                                                    color = if (isSelected) {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    } else {
+                                                        MaterialTheme.colorScheme.outline
+                                                    },
                                                     shape = CircleShape
                                                 ),
                                             contentAlignment = Alignment.Center
@@ -229,7 +300,7 @@ fun SettingsSheet(
                                                 Icon(
                                                     imageVector = Icons.Outlined.AutoAwesome,
                                                     contentDescription = preset.label,
-                                                    tint = Color.White,
+                                                    tint = MaterialTheme.colorScheme.onSurface,
                                                     modifier = Modifier.size(20.dp)
                                                 )
                                             } else if (isSelected) {
@@ -245,7 +316,11 @@ fun SettingsSheet(
                                         Text(
                                             text = preset.label,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (isSelected) Color.White else Color(0xFF9A9AA6)
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onSurface
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
                                         )
                                     }
                                 }
@@ -259,7 +334,7 @@ fun SettingsSheet(
                             onCheckedChange = { scope.launch { prefs.setUse24HourFormat(it) } }
                         )
 
-                        HorizontalDivider(color = Color(0xFF28282E))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -329,7 +404,7 @@ fun SettingsSheet(
                             onCheckedChange = { scope.launch { prefs.setForceSpeakerForAlarms(it) } }
                         )
 
-                        HorizontalDivider(color = Color(0xFF28282E))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                         OutlinedButton(
                             onClick = {
@@ -414,19 +489,19 @@ fun SettingsSheet(
                             Text(
                                 text = "${track.title} by ${track.artist}",
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.White
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "${track.license} · ${track.creditUrl}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFB8B8C2)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                     Text(
                         text = "Music promoted by https://www.chosic.com/free-music/all/",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF9A9AA6)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             },
@@ -454,8 +529,8 @@ private fun SettingsSwitchRow(
                 .weight(1f)
                 .padding(end = 12.dp)
         ) {
-            Text(title, color = Color.White, fontWeight = FontWeight.Medium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFF9A9AA6))
+            Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }

@@ -43,8 +43,6 @@ import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.NfcMatcher
 import com.foss.clock.domain.mission.findActivity
 import com.foss.clock.ui.theme.PixelHaptics
-import com.foss.clock.ui.theme.SurfaceCard
-import com.foss.clock.ui.theme.SurfaceElevated
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,7 +86,7 @@ fun NfcRegisterSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SurfaceCard
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
             modifier = Modifier
@@ -107,7 +105,7 @@ fun NfcRegisterSheet(
                     text = "Register NFC Tags",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Button(
                     enabled = tags.isNotEmpty(),
@@ -129,7 +127,7 @@ fun NfcRegisterSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(SurfaceElevated)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -145,7 +143,7 @@ fun NfcRegisterSheet(
                         } else {
                             "NFC hardware unavailable on this device"
                         },
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Medium
                     )
                     lastScannedUid?.let { uid ->
@@ -171,17 +169,17 @@ fun NfcRegisterSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(SurfaceElevated)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text(label, color = Color.White, fontWeight = FontWeight.Medium)
-                        Text(uid, style = MaterialTheme.typography.labelSmall, color = Color(0xFF8A8A96))
+                        Text(label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+                        Text(uid, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { tags.remove(uid) }) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Remove tag", tint = Color(0xFFB8B8C2))
+                        Icon(Icons.Outlined.Close, contentDescription = "Remove tag", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

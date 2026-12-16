@@ -55,8 +55,6 @@ import com.foss.clock.data.db.ActiveTimerEntity
 import com.foss.clock.domain.timer.TimerEngine
 import com.foss.clock.ui.theme.DestructiveRed
 import com.foss.clock.ui.theme.PixelHaptics
-import com.foss.clock.ui.theme.SurfaceCard
-import com.foss.clock.ui.theme.SurfaceElevated
 
 @Composable
 fun TimerActiveScreen(
@@ -147,10 +145,11 @@ fun TimerActiveScreen(
                     modifier = Modifier.size(300.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val strokePx = 10.dp.toPx()
                         drawArc(
-                            color = SurfaceElevated,
+                            color = trackColor,
                             startAngle = -90f,
                             sweepAngle = 360f,
                             useCenter = false,
@@ -169,7 +168,11 @@ fun TimerActiveScreen(
                         Text(
                             text = active.label.ifBlank { "Tap to label" },
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (active.label.isBlank()) Color(0xFF6E6E78) else Color(0xFFB8B8C2),
+                            color = if (active.label.isBlank()) {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             modifier = Modifier.clickable { showRenameDialog = true }
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -178,7 +181,7 @@ fun TimerActiveScreen(
                             style = TextStyle(
                                 fontSize = 54.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onBackground,
                                 fontFeatureSettings = "tnum"
                             )
                         )
@@ -187,14 +190,14 @@ fun TimerActiveScreen(
                             Icon(
                                 imageVector = Icons.Outlined.Notifications,
                                 contentDescription = null,
-                                tint = Color(0xFF8A8A96),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = " $completionClock",
                                 style = TextStyle(
                                     fontSize = 15.sp,
-                                    color = Color(0xFF8A8A96),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontFeatureSettings = "tnum"
                                 )
                             )
@@ -232,8 +235,8 @@ fun TimerActiveScreen(
                         .height(58.dp),
                     shape = RoundedCornerShape(29.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = SurfaceCard,
-                        contentColor = Color.White
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     )
                 ) {
                     Icon(
@@ -277,8 +280,8 @@ fun TimerActiveScreen(
                 haptics.buttonClick()
                 onAddNewTimer()
             },
-            containerColor = SurfaceElevated,
-            contentColor = Color.White,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(16.dp)

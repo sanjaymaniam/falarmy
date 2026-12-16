@@ -39,8 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.foss.clock.domain.mission.Difficulty
 import com.foss.clock.ui.theme.PixelHaptics
-import com.foss.clock.ui.theme.SurfaceCard
-import com.foss.clock.ui.theme.SurfaceElevated
 import kotlinx.coroutines.delay
 
 private enum class EscapeMode {
@@ -154,14 +152,14 @@ private fun HoldToEscapeContent(
         Text(
             text = "Emergency Escape Hatch",
             style = MaterialTheme.typography.headlineSmall,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onBackground,
             fontWeight = FontWeight.SemiBold
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = "Press and hold continuously for 60 seconds.\nReleasing resets the timer.",
             style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFFB8B8C2)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(32.dp))
 
@@ -170,7 +168,7 @@ private fun HoldToEscapeContent(
             style = TextStyle(
                 fontSize = 56.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onBackground,
                 fontFeatureSettings = "tnum"
             )
         )
@@ -181,7 +179,7 @@ private fun HoldToEscapeContent(
                 .fillMaxWidth()
                 .height(10.dp)
                 .clip(RoundedCornerShape(5.dp)),
-            trackColor = SurfaceCard
+            trackColor = MaterialTheme.colorScheme.surfaceContainer
         )
         Spacer(modifier = Modifier.height(32.dp))
 
@@ -191,7 +189,7 @@ private fun HoldToEscapeContent(
                 .height(72.dp)
                 .clip(RoundedCornerShape(36.dp))
                 .background(
-                    if (isHolding) MaterialTheme.colorScheme.primary else SurfaceElevated
+                    if (isHolding) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
                 )
                 .pointerInput(Unit) {
                     awaitEachGesture {
@@ -208,7 +206,7 @@ private fun HoldToEscapeContent(
                 text = if (isHolding) "Keep Holding…" else "Hold for 60 Seconds",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isHolding) MaterialTheme.colorScheme.onPrimary else Color.White
+                color = if (isHolding) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
             )
         }
     }

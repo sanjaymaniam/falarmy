@@ -16,6 +16,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,7 +47,6 @@ import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.TimerPresetEntity
 import com.foss.clock.service.TimerForegroundService
 import com.foss.clock.ui.common.TwoDigitFieldLogic
-import com.foss.clock.ui.theme.TrueBlack
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -80,15 +80,15 @@ fun TimerScreen(
             title = { Text("Timer", fontWeight = FontWeight.SemiBold) },
             windowInsets = WindowInsets(0, 0, 0, 0),
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = TrueBlack,
-                titleContentColor = Color.White
+                containerColor = MaterialTheme.colorScheme.background,
+                titleContentColor = MaterialTheme.colorScheme.onBackground
             ),
             actions = {
                 IconButton(onClick = { showOverflowMenu = true }) {
                     Icon(
                         imageVector = Icons.Outlined.MoreVert,
                         contentDescription = "Timer menu",
-                        tint = Color.White
+                        tint = MaterialTheme.colorScheme.onBackground
                     )
                 }
                 DropdownMenu(

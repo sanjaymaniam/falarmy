@@ -35,7 +35,6 @@ import androidx.core.content.ContextCompat
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.StepTracker
 import com.foss.clock.ui.theme.PixelHaptics
-import com.foss.clock.ui.theme.SurfaceElevated
 
 @Composable
 fun StepMissionScreen(
@@ -83,6 +82,7 @@ fun StepMissionScreen(
         label = "step_progress"
     )
     val accentColor = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
     Column(
         modifier = modifier.fillMaxSize(),
@@ -92,7 +92,7 @@ fun StepMissionScreen(
         Text(
             text = "Walk to Dismiss",
             style = MaterialTheme.typography.headlineSmall,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onBackground,
             fontWeight = FontWeight.SemiBold
         )
         Spacer(modifier = Modifier.height(32.dp))
@@ -104,7 +104,7 @@ fun StepMissionScreen(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val strokeWidth = 14.dp.toPx()
                 drawArc(
-                    color = SurfaceElevated,
+                    color = trackColor,
                     startAngle = -90f,
                     sweepAngle = 360f,
                     useCenter = false,
@@ -125,7 +125,7 @@ fun StepMissionScreen(
                     style = TextStyle(
                         fontSize = 44.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onBackground,
                         fontFeatureSettings = "tnum"
                     )
                 )
@@ -133,7 +133,7 @@ fun StepMissionScreen(
                 Text(
                     text = "steps",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFFB8B8C2)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -148,7 +148,7 @@ fun StepMissionScreen(
                     "Step detector sensor unavailable on this device."
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFFB8B8C2)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

@@ -77,9 +77,6 @@ import com.foss.clock.domain.alarm.PreflightStatus
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.MissionRunner
 import com.foss.clock.ui.theme.DestructiveRed
-import com.foss.clock.ui.theme.SurfaceCard
-import com.foss.clock.ui.theme.SurfaceElevated
-import com.foss.clock.ui.theme.TrueBlack
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
@@ -121,8 +118,8 @@ fun AlarmListScreen(
             title = { Text("Alarm", fontWeight = FontWeight.SemiBold) },
             windowInsets = WindowInsets(0, 0, 0, 0),
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = TrueBlack,
-                titleContentColor = Color.White
+                containerColor = MaterialTheme.colorScheme.background,
+                titleContentColor = MaterialTheme.colorScheme.onBackground
             ),
             actions = {
                 IconButton(
@@ -135,14 +132,14 @@ fun AlarmListScreen(
                     Icon(
                         imageVector = Icons.Outlined.Add,
                         contentDescription = "Add alarm",
-                        tint = Color.White
+                        tint = MaterialTheme.colorScheme.onBackground
                     )
                 }
                 IconButton(onClick = onOpenSettings) {
                     Icon(
                         imageVector = Icons.Outlined.MoreVert,
                         contentDescription = "Settings",
-                        tint = Color.White
+                        tint = MaterialTheme.colorScheme.onBackground
                     )
                 }
             }
@@ -186,7 +183,7 @@ fun AlarmListScreen(
                     Text(
                         text = "No alarms yet. Tap + to create an alarm with Math or Step Count missions.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF9A9AA6),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp)
                     )
                 }
@@ -276,7 +273,7 @@ fun AlarmListScreen(
         Dialog(onDismissRequest = { alarmPendingDelete = null }) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = SurfaceElevated,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -305,19 +302,19 @@ fun AlarmListScreen(
                             text = "Delete alarm?",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
 
                     Text(
                         text = "Are you sure you want to delete this alarm?",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFB8B8C2)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = TrueBlack.copy(alpha = 0.45f),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -330,7 +327,7 @@ fun AlarmListScreen(
                                 style = TextStyle(
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     fontFeatureSettings = "tnum"
                                 )
                             )
@@ -338,7 +335,7 @@ fun AlarmListScreen(
                                 Text(
                                     text = alarm.label,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = Color(0xFF9A9AA6)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -354,7 +351,7 @@ fun AlarmListScreen(
                             onClick = { alarmPendingDelete = null },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Cancel", color = Color.White)
+                            Text("Cancel")
                         }
                         Button(
                             onClick = {
@@ -406,7 +403,7 @@ private fun PreflightBanner(
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceCard),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -419,7 +416,7 @@ private fun PreflightBanner(
                 Text(
                     text = "Action Required for Lock-Screen Alarms",
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(start = 8.dp)
                 )
@@ -428,7 +425,7 @@ private fun PreflightBanner(
             Text(
                 text = "Grant these permissions so alarms can wake your device reliably over the lock screen.",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFB8B8C2)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -449,8 +446,8 @@ private fun PreflightBanner(
                     Button(
                         onClick = onRequestNotifications,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = SurfaceElevated,
-                            contentColor = Color.White
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -461,8 +458,8 @@ private fun PreflightBanner(
                     Button(
                         onClick = onGrantExactAlarms,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = SurfaceElevated,
-                            contentColor = Color.White
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -473,8 +470,8 @@ private fun PreflightBanner(
                     Button(
                         onClick = onGrantBatteryUnrestricted,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = SurfaceElevated,
-                            contentColor = Color.White
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -493,7 +490,7 @@ private fun PowerOffGuardCard(
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceCard),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -501,12 +498,12 @@ private fun PowerOffGuardCard(
                 Icon(
                     imageVector = Icons.Outlined.Shield,
                     contentDescription = null,
-                    tint = Color(0xFFB8B8C2)
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     text = "Power-Off Guard (Optional)",
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(start = 8.dp)
                 )
@@ -515,7 +512,7 @@ private fun PowerOffGuardCard(
             Text(
                 text = "Blocks the power menu while an alarm is ringing. Sideloaded apps need a 3-step Accessibility setup.",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFB8B8C2)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(12.dp))
             Row(
@@ -526,15 +523,15 @@ private fun PowerOffGuardCard(
                 Button(
                     onClick = onStartSetup,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = SurfaceElevated,
-                        contentColor = Color.White
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     ),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Set up Power-Off Guard")
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Not now", color = Color(0xFF9C9CA8))
+                    Text("Not now", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -601,7 +598,7 @@ private fun PowerOffGuardSetupDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = SurfaceCard,
+            color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -609,13 +606,13 @@ private fun PowerOffGuardSetupDialog(
                     Icon(
                         imageVector = Icons.Outlined.Shield,
                         contentDescription = null,
-                        tint = Color.White
+                        tint = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Enable Power-Off Guard",
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -623,7 +620,7 @@ private fun PowerOffGuardSetupDialog(
                 Text(
                     text = "Android blocks Accessibility for sideloaded apps until you unlock Restricted Settings. Tap any step below to jump directly.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFB8B8C2)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -631,7 +628,11 @@ private fun PowerOffGuardSetupDialog(
                     GuardSetupSteps.forEachIndexed { index, step ->
                         val isActive = index == currentStep
                         val isCompleted = index < currentStep
-                        val containerColor = if (isActive) SurfaceElevated else Color(0xFF141418)
+                        val containerColor = if (isActive) {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        } else {
+                            MaterialTheme.colorScheme.background
+                        }
 
                         Column(
                             modifier = Modifier
@@ -649,7 +650,7 @@ private fun PowerOffGuardSetupDialog(
                                     Icon(
                                         imageVector = Icons.Outlined.CheckCircle,
                                         contentDescription = "Completed",
-                                        tint = Color(0xFF7AD89A),
+                                        tint = Color(0xFF2E9E5B),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 } else {
@@ -658,14 +659,22 @@ private fun PowerOffGuardSetupDialog(
                                             .size(18.dp)
                                             .clip(CircleShape)
                                             .background(
-                                                if (isActive) Color.White else Color(0xFF3E3E48)
+                                                if (isActive) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.outline
+                                                }
                                             ),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "${index + 1}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (isActive) Color.Black else Color(0xFFB8B8C2),
+                                            color = if (isActive) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -673,7 +682,11 @@ private fun PowerOffGuardSetupDialog(
                                 Text(
                                     text = step.title,
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = if (isActive || isCompleted) Color.White else Color(0xFF9C9CA8),
+                                    color = if (isActive || isCompleted) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -683,7 +696,7 @@ private fun PowerOffGuardSetupDialog(
                                 Text(
                                     text = step.description,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFC8C8D2)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Button(
@@ -710,7 +723,7 @@ private fun PowerOffGuardSetupDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Close", color = Color(0xFFB8B8C2))
+                        Text("Close", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -750,7 +763,7 @@ private fun AlarmCard(
 
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceCard),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
@@ -768,7 +781,11 @@ private fun AlarmCard(
                     style = TextStyle(
                         fontSize = 36.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (alarm.isEnabled) Color.White else Color(0xFF6E6E78),
+                        color = if (alarm.isEnabled) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                        },
                         fontFeatureSettings = "tnum"
                     )
                 )
@@ -782,7 +799,7 @@ private fun AlarmCard(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFB8B8C2)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (timeUntilText != null) {
                     Text(
@@ -819,7 +836,7 @@ private fun AlarmCard(
                         Icon(
                             imageVector = Icons.Outlined.MoreVert,
                             contentDescription = "More options",
-                            tint = Color(0xFF8A8A96)
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     DropdownMenu(

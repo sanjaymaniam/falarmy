@@ -28,6 +28,10 @@ class UserPreferences(deviceProtectedContext: Context) {
         prefs[KEY_ACCENT_COLOR_NAME] ?: if (prefs[KEY_USE_DYNAMIC_COLOR] == true) "DYNAMIC" else "LILAC"
     }
 
+    val themeModeName: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_THEME_MODE] ?: "SYSTEM"
+    }
+
     val use24HourFormat: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_USE_24_HOUR_FORMAT] ?: false
     }
@@ -89,6 +93,10 @@ class UserPreferences(deviceProtectedContext: Context) {
         }
     }
 
+    suspend fun setThemeModeName(name: String) {
+        dataStore.edit { prefs -> prefs[KEY_THEME_MODE] = name }
+    }
+
     suspend fun setUse24HourFormat(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[KEY_USE_24_HOUR_FORMAT] = enabled }
     }
@@ -108,6 +116,7 @@ class UserPreferences(deviceProtectedContext: Context) {
     companion object {
         val KEY_USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
         val KEY_ACCENT_COLOR_NAME = stringPreferencesKey("accent_color_name")
+        val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_USE_24_HOUR_FORMAT = booleanPreferencesKey("use_24_hour_format")
         val KEY_FORCE_SPEAKER = booleanPreferencesKey("force_speaker_for_alarms")
         val KEY_SHOW_MINI_TIMER = booleanPreferencesKey("show_mini_timer")
