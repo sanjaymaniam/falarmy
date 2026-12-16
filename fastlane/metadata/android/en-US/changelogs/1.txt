@@ -1,0 +1,6 @@
+Initial release (v0.1.0):
+- True-black OLED mission-based alarms (Math, Step Count, NFC Tag) with mission chaining and Wake-Up Check
+- Flexible scheduling with weekday/weekend presets, Skip Next Occurrence, and gradual volume ramp
+- Bundled Creative Commons alarm tracks, custom audio import, and Multi-select & Random playback
+- One UI-style timer with scroll-wheel picker, presets, and concurrent timers
+- 100% offline with zero telemetry or ads

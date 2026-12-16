@@ -5,7 +5,9 @@ import com.foss.clock.data.backup.BackupPrefs
 import com.foss.clock.data.backup.BackupPreset
 import com.foss.clock.data.backup.BackupSerializer
 import com.foss.clock.data.backup.FalarmyBackup
+import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class BackupSerializerTest {
@@ -37,5 +39,35 @@ class BackupSerializerTest {
         val encoded = BackupSerializer.encode(backup)
         val decoded = BackupSerializer.decode(encoded)
         assertEquals(backup, decoded)
+    }
+
+    @Test
+    fun decode_ignoresUnknownKeysAndAppliesDefaults() {
+        val raw = """
+            {
+              "version": 2,
+              "futureField": "ignored",
+              "alarms": [
+                { "hour": 6, "minute": 45, "extraAlarmProp": true }
+              ],
+              "prefs": { "useDynamicColor": true }
+            }
+        """.trimIndent()
+
+        val decoded = BackupSerializer.decode(raw)
+        assertEquals(2, decoded.version)
+        assertEquals(1, decoded.alarms.size)
+        assertEquals(6, decoded.alarms.first().hour)
+        assertEquals(45, decoded.alarms.first().minute)
+        assertEquals(85, decoded.alarms.first().volumePercent)
+        assertEquals(true, decoded.prefs.useDynamicColor)
+        assertEquals(0, decoded.prefs.speakTimeIntervalSeconds)
+    }
+
+    @Test
+    fun decode_malformedJson_throwsSerializationException() {
+        assertThrows(SerializationException::class.java) {
+            BackupSerializer.decode("{invalid json")
+        }
     }
 }

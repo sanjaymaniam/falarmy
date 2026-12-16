@@ -31,5 +31,21 @@ class BundledAlarmSoundsTest {
     fun emptySelection_returnsNullDefault() {
         assertNull(BundledAlarmSounds.encodeSelection(emptyList(), isRandom = false))
         assertEquals("Default Alarm Sound", BundledAlarmSounds.describeSelection(null))
+        assertNull(BundledAlarmSounds.pickToken(null))
+    }
+
+    @Test
+    fun findByTokenAndCustomUri_behaveAsExpected() {
+        assertEquals("sparks", BundledAlarmSounds.findByToken("bundled:sparks")?.id)
+        assertNull(BundledAlarmSounds.findByToken("bundled:does_not_exist"))
+        assertNull(BundledAlarmSounds.findByToken("content://media/external/audio/1"))
+
+        val customUri = "content://media/external/audio/42"
+        assertEquals("Custom Audio File", BundledAlarmSounds.describeSelection(customUri))
+        assertEquals(customUri, BundledAlarmSounds.pickToken(customUri))
+
+        val parsed = BundledAlarmSounds.parseSelection("random:bundled:glow||bundled:cooking|")
+        assertTrue(parsed.isRandom)
+        assertEquals(listOf("bundled:glow", "bundled:cooking"), parsed.uris)
     }
 }

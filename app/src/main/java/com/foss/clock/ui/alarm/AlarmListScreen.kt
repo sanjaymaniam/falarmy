@@ -21,15 +21,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -108,6 +113,7 @@ fun AlarmListScreen(
 
     var showEditor by remember { mutableStateOf(false) }
     var editingAlarm by remember { mutableStateOf<AlarmEntity?>(null) }
+    var alarmPendingDelete by remember { mutableStateOf<AlarmEntity?>(null) }
     var showPowerGuardSetup by rememberSaveable { mutableStateOf(false) }
     var dismissedPowerGuardCard by rememberSaveable { mutableStateOf(false) }
 
@@ -243,12 +249,42 @@ fun AlarmListScreen(
                                 }
                             }
                         },
-                        onDelete = {
+                        onDuplicate = {
                             container.haptics.buttonClick()
                             scope.launch {
-                                container.alarmScheduler.cancel(alarm.id)
-                                alarmDao.delete(alarm)
+                                val (nextHour, nextMinute) = findNextAvailableAlarmTime(
+                                    baseHour = alarm.hour,
+                                    baseMinute = alarm.minute,
+                                    existingAlarms = alarms
+                                )
+                                val duplicated = alarm.copy(
+                                    id = 0,
+                                    hour = nextHour,
+                                    minute = nextMinute,
+                                    skipNextOccurrence = false
+                                )
+                                val newId = alarmDao.upsert(duplicated)
+                                val resolved = duplicated.copy(id = newId)
+                                if (resolved.isEnabled) {
+                                    container.alarmScheduler.schedule(resolved)
+                                }
                             }
+                        },
+                        onToggleSkipNext = {
+                            container.haptics.buttonClick()
+                            scope.launch {
+                                val nextSkip = !alarm.skipNextOccurrence
+                                alarmDao.setSkipNextOccurrence(alarm.id, nextSkip)
+                                if (alarm.isEnabled) {
+                                    container.alarmScheduler.schedule(
+                                        alarm.copy(skipNextOccurrence = nextSkip)
+                                    )
+                                }
+                            }
+                        },
+                        onDelete = {
+                            container.haptics.buttonClick()
+                            alarmPendingDelete = alarm
                         }
                     )
                 }
@@ -268,6 +304,35 @@ fun AlarmListScreen(
                 context.startActivity(PreflightChecker.appDetailsSettingsIntent(context))
             },
             onDismiss = { showPowerGuardSetup = false }
+        )
+    }
+
+    alarmPendingDelete?.let { alarm ->
+        val formattedTime = formatAlarmTime(alarm.hour, alarm.minute, use24Hour)
+        val labelSuffix = if (alarm.label.isNotBlank()) " (${alarm.label})" else ""
+        AlertDialog(
+            onDismissRequest = { alarmPendingDelete = null },
+            title = { Text("Delete alarm?") },
+            text = { Text("Delete $formattedTime$labelSuffix?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        alarmPendingDelete = null
+                        container.haptics.buttonClick()
+                        scope.launch {
+                            container.alarmScheduler.cancel(alarm.id)
+                            alarmDao.delete(alarm)
+                        }
+                    }
+                ) {
+                    Text("Delete", color = DestructiveRed)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { alarmPendingDelete = null }) {
+                    Text("Cancel")
+                }
+            }
         )
     }
 
@@ -617,8 +682,11 @@ private fun AlarmCard(
     now: ZonedDateTime,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
+    onDuplicate: () -> Unit,
+    onToggleSkipNext: () -> Unit,
     onDelete: () -> Unit
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
     val missions = remember(alarm.missionsJson) { MissionRunner.parseMissions(alarm.missionsJson) }
     val repeatSummary = remember(alarm.repeatDaysBitmask, alarm.skipNextOccurrence) {
         formatRepeatSummary(alarm.repeatDaysBitmask, alarm.skipNextOccurrence)
@@ -634,17 +702,7 @@ private fun AlarmCard(
         if (alarm.isEnabled) NextAlarmCalculator.formatTimeUntil(alarm, now) else null
     }
     val formattedTime = remember(alarm.hour, alarm.minute, use24Hour) {
-        if (use24Hour) {
-            String.format("%02d:%02d", alarm.hour, alarm.minute)
-        } else {
-            val hour12 = when {
-                alarm.hour == 0 -> 12
-                alarm.hour > 12 -> alarm.hour - 12
-                else -> alarm.hour
-            }
-            val period = if (alarm.hour < 12) "AM" else "PM"
-            String.format("%02d:%02d %s", hour12, alarm.minute, period)
-        }
+        formatAlarmTime(alarm.hour, alarm.minute, use24Hour)
     }
 
     Card(
@@ -709,13 +767,67 @@ private fun AlarmCard(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Outlined.Delete,
-                        contentDescription = "Delete alarm",
-                        tint = Color(0xFF8A8A96)
-                    )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(
+                            imageVector = Icons.Outlined.MoreVert,
+                            contentDescription = "More options",
+                            tint = Color(0xFF8A8A96)
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Duplicate") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentCopy,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onDuplicate()
+                            }
+                        )
+                        if (alarm.repeatDaysBitmask != 0) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(if (alarm.skipNextOccurrence) "Resume next" else "Skip next")
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.SkipNext,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onToggleSkipNext()
+                                }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("Delete", color = DestructiveRed) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Delete,
+                                    contentDescription = null,
+                                    tint = DestructiveRed
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            }
+                        )
+                    }
                 }
                 Switch(
                     checked = alarm.isEnabled,
@@ -724,6 +836,43 @@ private fun AlarmCard(
             }
         }
     }
+}
+
+private fun formatAlarmTime(hour: Int, minute: Int, use24Hour: Boolean): String {
+    return if (use24Hour) {
+        String.format("%02d:%02d", hour, minute)
+    } else {
+        val hour12 = when {
+            hour == 0 -> 12
+            hour > 12 -> hour - 12
+            else -> hour
+        }
+        val period = if (hour < 12) "AM" else "PM"
+        String.format("%02d:%02d %s", hour12, minute, period)
+    }
+}
+
+internal fun findNextAvailableAlarmTime(
+    baseHour: Int,
+    baseMinute: Int,
+    existingAlarms: List<AlarmEntity>
+): Pair<Int, Int> {
+    val taken = existingAlarms.mapTo(HashSet()) { it.hour to it.minute }
+    val baseTotal = baseHour * 60 + baseMinute
+    for (offset in 5 until 1440 step 5) {
+        val candidate = (baseTotal + offset) % 1440
+        val hour = candidate / 60
+        val minute = candidate % 60
+        if ((hour to minute) !in taken) return hour to minute
+    }
+    for (offset in 1 until 1440) {
+        val candidate = (baseTotal + offset) % 1440
+        val hour = candidate / 60
+        val minute = candidate % 60
+        if ((hour to minute) !in taken) return hour to minute
+    }
+    val fallback = (baseTotal + 5) % 1440
+    return (fallback / 60) to (fallback % 60)
 }
 
 private fun formatRepeatSummary(bitmask: Int, skipNext: Boolean): String {

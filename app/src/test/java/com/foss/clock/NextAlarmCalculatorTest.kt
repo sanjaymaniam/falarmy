@@ -2,9 +2,12 @@ package com.foss.clock
 
 import com.foss.clock.data.db.AlarmEntity
 import com.foss.clock.domain.alarm.NextAlarmCalculator
+import java.time.DayOfWeek
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NextAlarmCalculatorTest {
@@ -100,5 +103,41 @@ class NextAlarmCalculatorTest {
 
         // Skips Mon 07:00, next is Wed 07:00 -> 2 days 0 hours 30 minutes
         assertEquals("Rings in 2 days 30 minutes", NextAlarmCalculator.formatTimeUntil(alarm, now))
+    }
+
+    @Test
+    fun isDayEnabled_mapsMondayThroughSundayBits() {
+        val weekends = (1 shl 5) or (1 shl 6) // Sat + Sun
+        assertFalse(NextAlarmCalculator.isDayEnabled(weekends, DayOfWeek.MONDAY))
+        assertFalse(NextAlarmCalculator.isDayEnabled(weekends, DayOfWeek.FRIDAY))
+        assertTrue(NextAlarmCalculator.isDayEnabled(weekends, DayOfWeek.SATURDAY))
+        assertTrue(NextAlarmCalculator.isDayEnabled(weekends, DayOfWeek.SUNDAY))
+    }
+
+    @Test
+    fun computeNextTriggerMillis_handlesDstTransitionsAndInvalidBitmask() {
+        val ny = ZoneId.of("America/New_York")
+        // Spring forward on 2026-03-08 (02:00 jumps to 03:00)
+        val beforeSpringDst = ZonedDateTime.of(2026, 3, 8, 1, 30, 0, 0, ny)
+        val alarm = AlarmEntity(hour = 7, minute = 0, repeatDaysBitmask = 0)
+        val springExpected = ZonedDateTime.of(2026, 3, 8, 7, 0, 0, 0, ny).toInstant().toEpochMilli()
+        assertEquals(springExpected, NextAlarmCalculator.computeNextTriggerMillis(alarm, beforeSpringDst))
+
+        // Invalid bitmask (only bit 8 set) falls back to next matching time
+        val invalidBitmaskAlarm = AlarmEntity(hour = 7, minute = 0, repeatDaysBitmask = 1 shl 8)
+        assertEquals(springExpected, NextAlarmCalculator.computeNextTriggerMillis(invalidBitmaskAlarm, beforeSpringDst))
+    }
+
+    @Test
+    fun formatDurationUntil_handlesPastTriggerAndSingularUnits() {
+        assertEquals(
+            "Rings in less than a minute",
+            NextAlarmCalculator.formatDurationUntil(triggerAtMillis = 1_000L, nowMillis = 2_000L)
+        )
+        val oneDayOneHourOneMin = ((24L * 60L) + 60L + 1L) * 60_000L
+        assertEquals(
+            "Rings in 1 day 1 hour 1 minute",
+            NextAlarmCalculator.formatDurationUntil(triggerAtMillis = oneDayOneHourOneMin, nowMillis = 0L)
+        )
     }
 }

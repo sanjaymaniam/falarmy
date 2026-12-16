@@ -1,0 +1,25 @@
+Falarmy is an ad-free, 100% offline, open-source alarm clock and One UI-style timer designed for true-black OLED screens.
+
+<b>Mission-Based Alarms</b>
+Ensure you are actually awake before dismissing an alarm by chaining multiple missions together:
+* <b>Math:</b> Solve arithmetic problems (Easy, Medium, or Hard difficulty).
+* <b>Step Count:</b> Walk a target number of steps using the hardware step detector.
+* <b>NFC Tag:</b> Scan a registered NFC tag (such as in your bathroom or kitchen).
+* <b>Wake-Up Check:</b> Optional follow-up notification (1–15 min later) that re-rings the alarm if you don't confirm you're awake within 60 seconds.
+
+<b>Flexible Scheduling & Audio</b>
+* 12h/24h time, weekday/weekend presets, and one-tap Skip Next Occurrence.
+* Per-alarm volume and gradual volume ramp.
+* Bundled Creative Commons alarm tracks, custom audio file import, or Multi-select & Random playback.
+* Direct Boot support so alarms still ring after a device reboot before unlocking.
+
+<b>One UI-Inspired Timer</b>
+* Scroll-wheel picker and one-tap preset circles (e.g. Coffee, Tea, Journal).
+* Circular progress ring, exact completion time, +1:00 quick-add, custom labels, and multiple concurrent timers.
+
+<b>Privacy & Freedom</b>
+* Zero internet permission, zero analytics/telemetry, zero ads.
+* Licensed under GNU GPLv3.
+
+<b>Audio Credits</b>
+Bundled alarm tracks (promoted by Chosic): Forever Young by AudioCoffee (CC BY-SA 3.0), Sparks by Chaël (CC BY 3.0), Sea Breeze by Roa (CC BY 3.0), Glow by Scott Buckley (CC BY 4.0), Cooking by Alex-Productions (CC BY 3.0), Morning Coffee by Sakura Girl (CC BY 3.0).
