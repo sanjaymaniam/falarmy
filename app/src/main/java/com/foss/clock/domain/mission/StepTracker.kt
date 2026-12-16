@@ -33,10 +33,10 @@ class StepTracker(
     val isSensorAvailable: Boolean
         get() = stepDetector != null
 
-    fun start(onStep: (Int) -> Unit) {
+    fun start(initialSteps: Int = 0, onStep: (Int) -> Unit) {
         if (isRegistered) return
         onStepCallback = onStep
-        _steps.value = 0
+        _steps.value = initialSteps.coerceAtLeast(0)
         lastAcceptedStepElapsedMs = 0L
         stepDetector?.let { sensor ->
             isRegistered = sensorManager.registerListener(

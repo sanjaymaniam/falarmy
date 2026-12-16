@@ -31,6 +31,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.foss.clock.domain.mission.Difficulty
 import com.foss.clock.domain.mission.MathGenerator
+import com.foss.clock.domain.mission.MathProblem
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.ui.theme.DestructiveRed
 import com.foss.clock.ui.theme.PixelHaptics
@@ -83,12 +86,12 @@ fun MathChallengeContent(
     onComplete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var problemIndex by remember(difficulty, totalProblems) { mutableIntStateOf(0) }
-    var problem by remember(difficulty, problemIndex) {
+    var problemIndex by rememberSaveable(difficulty, totalProblems) { mutableIntStateOf(0) }
+    var problem by rememberSaveable(difficulty, problemIndex, stateSaver = MathProblemSaver) {
         mutableStateOf(MathGenerator.generate(difficulty))
     }
-    var input by remember { mutableStateOf("") }
-    var consecutiveFailures by remember { mutableIntStateOf(0) }
+    var input by rememberSaveable { mutableStateOf("") }
+    var consecutiveFailures by rememberSaveable { mutableIntStateOf(0) }
     var isErrorFlash by remember { mutableStateOf(false) }
 
     val shakeOffset = remember { Animatable(0f) }
@@ -316,3 +319,13 @@ private fun KeypadButton(
         content()
     }
 }
+
+private val MathProblemSaver = listSaver<MathProblem, Any>(
+    save = { listOf(it.expression, it.answer) },
+    restore = { saved ->
+        MathProblem(
+            expression = saved[0] as String,
+            answer = saved[1] as Int
+        )
+    }
+)

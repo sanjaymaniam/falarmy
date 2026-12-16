@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -308,10 +309,10 @@ private fun AlarmRingingRoot(
     onMissionComplete: () -> Unit
 ) {
     val hasMissions = state.missions.isNotEmpty()
-    var inMissionFlow by remember(state.alarm?.id) {
+    var inMissionFlow by rememberSaveable(state.alarm?.id) {
         mutableStateOf(state.activeMissionIndex > 0)
     }
-    var showEscapeHatch by remember { mutableStateOf(false) }
+    var showEscapeHatch by rememberSaveable { mutableStateOf(false) }
 
     if (!hasMissions || !inMissionFlow) {
         AlarmRingingIdleView(

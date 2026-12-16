@@ -19,6 +19,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +47,7 @@ fun StepMissionScreen(
 ) {
     val context = LocalContext.current
     val targetSteps = config.targetSteps.coerceIn(1, 200)
-    var currentSteps by remember(config) { mutableIntStateOf(0) }
+    var currentSteps by rememberSaveable(config.targetSteps) { mutableIntStateOf(0) }
 
     val hasPermission = remember {
         ContextCompat.checkSelfPermission(
@@ -59,7 +60,7 @@ fun StepMissionScreen(
 
     DisposableEffect(config, hasPermission) {
         if (hasPermission && tracker.isSensorAvailable) {
-            tracker.start { count ->
+            tracker.start(initialSteps = currentSteps) { count ->
                 currentSteps = count
                 onInteraction()
                 if (count >= targetSteps) {

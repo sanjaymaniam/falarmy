@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +56,7 @@ fun EscapeHatchScreen(
     onEscapeSuccess: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var mode by remember { mutableStateOf(EscapeMode.HOLD_60S) }
+    var mode by rememberSaveable { mutableStateOf(EscapeMode.HOLD_60S) }
 
     Column(
         modifier = modifier.fillMaxSize(),
