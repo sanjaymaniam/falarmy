@@ -176,7 +176,7 @@ class AlarmForegroundService : Service() {
             PowerMenuGuardController.enableForRinging(this@AlarmForegroundService)
 
             val forceSpeaker = container.userPreferences.getForceSpeakerForAlarmsOnce()
-            val speakIntervalSec = container.userPreferences.speakTimeIntervalSeconds.first()
+            val speakIntervalSec = alarm.speakTimeIntervalSeconds
             val use24Hour = container.userPreferences.use24HourFormat.first()
             overrideSystemVolume(alarm.volumePercent)
             startAudio(alarm, forceSpeaker)

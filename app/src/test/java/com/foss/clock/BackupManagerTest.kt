@@ -56,23 +56,28 @@ class BackupManagerTest {
     @Test
     fun exportJson_includesAlarmsPresetsAndPreferences() = runTest {
         database.alarmDao().upsert(
-            AlarmEntity(hour = 6, minute = 45, label = "Gym", wakeUpCheckMinutes = 5)
+            AlarmEntity(
+                hour = 6,
+                minute = 45,
+                label = "Gym",
+                wakeUpCheckMinutes = 5,
+                speakTimeIntervalSeconds = 30
+            )
         )
         database.timerDao().upsertPreset(
             TimerPresetEntity(label = "Pomodoro", durationMillis = 1_500_000L, sortOrder = 1)
         )
         preferences.setUseDynamicColor(true)
-        preferences.setSpeakTimeIntervalSeconds(30)
 
         val raw = backupManager.exportJson()
         val decoded = BackupSerializer.decode(raw)
 
         assertEquals(1, decoded.alarms.size)
         assertEquals("Gym", decoded.alarms.first().label)
+        assertEquals(30, decoded.alarms.first().speakTimeIntervalSeconds)
         assertEquals(1, decoded.presets.size)
         assertEquals("Pomodoro", decoded.presets.first().label)
         assertTrue(decoded.prefs.useDynamicColor)
-        assertEquals(30, decoded.prefs.speakTimeIntervalSeconds)
     }
 
     @Test
@@ -86,6 +91,7 @@ class BackupManagerTest {
                     gradualRampSeconds = 999,
                     snoozeMinutes = 0,
                     maxSnoozeCount = 10,
+                    speakTimeIntervalSeconds = 45,
                     label = "Clamped"
                 )
             ),
@@ -97,8 +103,7 @@ class BackupManagerTest {
                 useDynamicColor = false,
                 forceSpeakerForAlarms = false,
                 showMiniTimer = false,
-                autoStartPresets = false,
-                speakTimeIntervalSeconds = 45
+                autoStartPresets = false
             )
         )
 
@@ -112,13 +117,13 @@ class BackupManagerTest {
         assertEquals(300, storedAlarm.gradualRampSeconds)
         assertEquals(1, storedAlarm.snoozeMinutes)
         assertEquals(5, storedAlarm.maxSnoozeCount)
+        assertEquals(45, storedAlarm.speakTimeIntervalSeconds)
 
         val storedPresets = database.timerDao().observePresets().first()
         assertEquals(1, storedPresets.size)
         assertEquals("Valid", storedPresets.first().label)
 
         assertFalse(preferences.forceSpeakerForAlarms.first())
-        assertEquals(45, preferences.speakTimeIntervalSeconds.first())
 
         val rescheduledSlot = slot<List<AlarmEntity>>()
         verify(exactly = 1) { alarmScheduler.rescheduleAll(capture(rescheduledSlot)) }

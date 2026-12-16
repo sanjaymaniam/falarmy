@@ -24,11 +24,9 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -39,6 +37,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -182,41 +181,6 @@ fun AlarmListScreen(
                 }
             }
 
-            item(key = "phase1_test_action") {
-                OutlinedButton(
-                    onClick = {
-                        container.haptics.buttonClick()
-                        scope.launch {
-                            val triggerAt = System.currentTimeMillis() + 5_000L
-                            val now = LocalTime.now()
-                            val testAlarm = AlarmEntity(
-                                hour = now.hour,
-                                minute = now.minute,
-                                label = "Test Alarm",
-                                gradualRampSeconds = 5,
-                                snoozeMinutes = 1,
-                                maxSnoozeCount = 1,
-                                isEnabled = true
-                            )
-                            val id = alarmDao.upsert(testAlarm)
-                            container.alarmScheduler.schedule(
-                                alarm = testAlarm.copy(id = id),
-                                triggerAtMillis = triggerAt
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.NotificationsActive,
-                        contentDescription = null,
-                        modifier = Modifier.padding(end = 8.dp)
-                    )
-                    Text("Test Alarm")
-                }
-            }
-
             if (alarms.isEmpty()) {
                 item(key = "empty_state") {
                     Text(
@@ -309,31 +273,110 @@ fun AlarmListScreen(
 
     alarmPendingDelete?.let { alarm ->
         val formattedTime = formatAlarmTime(alarm.hour, alarm.minute, use24Hour)
-        val labelSuffix = if (alarm.label.isNotBlank()) " (${alarm.label})" else ""
-        AlertDialog(
-            onDismissRequest = { alarmPendingDelete = null },
-            title = { Text("Delete alarm?") },
-            text = { Text("Delete $formattedTime$labelSuffix?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        alarmPendingDelete = null
-                        container.haptics.buttonClick()
-                        scope.launch {
-                            container.alarmScheduler.cancel(alarm.id)
-                            alarmDao.delete(alarm)
+        Dialog(onDismissRequest = { alarmPendingDelete = null }) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = SurfaceElevated,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(DestructiveRed.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Delete,
+                                contentDescription = null,
+                                tint = DestructiveRed,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Text(
+                            text = "Delete alarm?",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                    }
+
+                    Text(
+                        text = "Are you sure you want to delete this alarm?",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFFB8B8C2)
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = TrueBlack.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = formattedTime,
+                                style = TextStyle(
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                    fontFeatureSettings = "tnum"
+                                )
+                            )
+                            if (alarm.label.isNotBlank()) {
+                                Text(
+                                    text = alarm.label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color(0xFF9A9AA6)
+                                )
+                            }
                         }
                     }
-                ) {
-                    Text("Delete", color = DestructiveRed)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { alarmPendingDelete = null }) {
-                    Text("Cancel")
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { alarmPendingDelete = null },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Cancel", color = Color.White)
+                        }
+                        Button(
+                            onClick = {
+                                alarmPendingDelete = null
+                                container.haptics.buttonClick()
+                                scope.launch {
+                                    container.alarmScheduler.cancel(alarm.id)
+                                    alarmDao.delete(alarm)
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = DestructiveRed,
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Delete")
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 
     if (showEditor) {

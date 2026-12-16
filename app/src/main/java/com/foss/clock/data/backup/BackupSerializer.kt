@@ -25,6 +25,7 @@ data class BackupAlarm(
     val snoozeMinutes: Int = 5,
     val maxSnoozeCount: Int = 0,
     val wakeUpCheckMinutes: Int? = null,
+    val speakTimeIntervalSeconds: Int = 0,
     val missionsJson: String = "[]"
 )
 
@@ -40,8 +41,7 @@ data class BackupPrefs(
     val useDynamicColor: Boolean = false,
     val forceSpeakerForAlarms: Boolean = true,
     val showMiniTimer: Boolean = true,
-    val autoStartPresets: Boolean = true,
-    val speakTimeIntervalSeconds: Int = 0
+    val autoStartPresets: Boolean = true
 )
 
 @Serializable
@@ -85,6 +85,7 @@ class BackupManager(
                 snoozeMinutes = a.snoozeMinutes,
                 maxSnoozeCount = a.maxSnoozeCount,
                 wakeUpCheckMinutes = a.wakeUpCheckMinutes,
+                speakTimeIntervalSeconds = a.speakTimeIntervalSeconds,
                 missionsJson = a.missionsJson
             )
         }
@@ -99,8 +100,7 @@ class BackupManager(
             useDynamicColor = preferences.useDynamicColor.first(),
             forceSpeakerForAlarms = preferences.forceSpeakerForAlarms.first(),
             showMiniTimer = preferences.showMiniTimer.first(),
-            autoStartPresets = preferences.autoStartPresets.first(),
-            speakTimeIntervalSeconds = preferences.speakTimeIntervalSeconds.first()
+            autoStartPresets = preferences.autoStartPresets.first()
         )
         return BackupSerializer.encode(FalarmyBackup(alarms = alarms, presets = presets, prefs = prefs))
     }
@@ -126,6 +126,7 @@ class BackupManager(
                 snoozeMinutes = b.snoozeMinutes.coerceIn(1, 30),
                 maxSnoozeCount = b.maxSnoozeCount.coerceIn(0, 5),
                 wakeUpCheckMinutes = b.wakeUpCheckMinutes,
+                speakTimeIntervalSeconds = b.speakTimeIntervalSeconds.coerceAtLeast(0),
                 missionsJson = b.missionsJson
             )
             val id = alarmDao.upsert(entity)
@@ -148,7 +149,6 @@ class BackupManager(
         preferences.setForceSpeakerForAlarms(backup.prefs.forceSpeakerForAlarms)
         preferences.setShowMiniTimer(backup.prefs.showMiniTimer)
         preferences.setAutoStartPresets(backup.prefs.autoStartPresets)
-        preferences.setSpeakTimeIntervalSeconds(backup.prefs.speakTimeIntervalSeconds)
 
         alarmScheduler.rescheduleAll(importedAlarms)
         return importedAlarms.size

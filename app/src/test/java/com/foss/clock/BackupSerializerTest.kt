@@ -61,7 +61,7 @@ class BackupSerializerTest {
         assertEquals(45, decoded.alarms.first().minute)
         assertEquals(85, decoded.alarms.first().volumePercent)
         assertEquals(true, decoded.prefs.useDynamicColor)
-        assertEquals(0, decoded.prefs.speakTimeIntervalSeconds)
+        assertEquals(0, decoded.alarms.first().speakTimeIntervalSeconds)
     }
 
     @Test

@@ -20,19 +20,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -51,14 +54,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
+import com.foss.clock.data.db.AlarmEntity
 import com.foss.clock.domain.alarm.BundledAlarmSounds
 import com.foss.clock.domain.alarm.PreflightChecker
 import com.foss.clock.ui.theme.AccentPreset
 import com.foss.clock.ui.theme.SurfaceCard
 import com.foss.clock.ui.theme.SurfaceElevated
+import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private enum class SettingsTab(val label: String) {
+    GENERAL("General"),
+    ALARM("Alarm"),
+    TIMER("Timer")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,6 +79,7 @@ fun SettingsSheet(
     val context = LocalContext.current
     val container = (context.applicationContext as ClockApplication).container
     val prefs = container.userPreferences
+    val alarmDao = container.database.alarmDao()
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -77,8 +89,8 @@ fun SettingsSheet(
     val forceSpeaker by prefs.forceSpeakerForAlarms.collectAsStateWithLifecycle(initialValue = true)
     val showMiniTimer by prefs.showMiniTimer.collectAsStateWithLifecycle(initialValue = true)
     val autoStartPresets by prefs.autoStartPresets.collectAsStateWithLifecycle(initialValue = true)
-    val speakTimeInterval by prefs.speakTimeIntervalSeconds.collectAsStateWithLifecycle(initialValue = 0)
 
+    var selectedTab by remember { mutableStateOf(SettingsTab.GENERAL) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var showAudioCredits by remember { mutableStateOf(false) }
 
@@ -136,13 +148,12 @@ fun SettingsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(bottom = 24.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -155,186 +166,237 @@ fun SettingsSheet(
                 TextButton(onClick = onDismiss) { Text("Done") }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Accent Color", color = Color.White, fontWeight = FontWeight.Medium)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    AccentPreset.entries.forEach { preset ->
-                        val isSelected = preset == selectedAccent
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.clickable {
-                                container.haptics.buttonClick()
-                                scope.launch { prefs.setAccentColorName(preset.name) }
-                            }
-                        ) {
-                            Box(
+            PrimaryTabRow(
+                selectedTabIndex = selectedTab.ordinal,
+                containerColor = SurfaceCard,
+                contentColor = Color.White
+            ) {
+                SettingsTab.entries.forEach { tab ->
+                    Tab(
+                        selected = selectedTab == tab,
+                        onClick = {
+                            container.haptics.buttonClick()
+                            selectedTab = tab
+                        },
+                        text = { Text(tab.label) },
+                        selectedContentColor = MaterialTheme.colorScheme.primary,
+                        unselectedContentColor = Color(0xFF9A9AA6)
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                when (selectedTab) {
+                    SettingsTab.GENERAL -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Accent Color", color = Color.White, fontWeight = FontWeight.Medium)
+                            Row(
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (preset == AccentPreset.DYNAMIC) SurfaceElevated else preset.primary
-                                    )
-                                    .border(
-                                        width = if (isSelected) 2.5.dp else 1.dp,
-                                        color = if (isSelected) Color.White else Color(0xFF3A3A40),
-                                        shape = CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                if (preset == AccentPreset.DYNAMIC) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.AutoAwesome,
-                                        contentDescription = preset.label,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                } else if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Check,
-                                        contentDescription = preset.label,
-                                        tint = Color.Black,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                AccentPreset.entries.forEach { preset ->
+                                    val isSelected = preset == selectedAccent
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.clickable {
+                                            container.haptics.buttonClick()
+                                            scope.launch { prefs.setAccentColorName(preset.name) }
+                                        }
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (preset == AccentPreset.DYNAMIC) SurfaceElevated else preset.primary
+                                                )
+                                                .border(
+                                                    width = if (isSelected) 2.5.dp else 1.dp,
+                                                    color = if (isSelected) Color.White else Color(0xFF3A3A40),
+                                                    shape = CircleShape
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (preset == AccentPreset.DYNAMIC) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.AutoAwesome,
+                                                    contentDescription = preset.label,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            } else if (isSelected) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Check,
+                                                    contentDescription = preset.label,
+                                                    tint = Color.Black,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = preset.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isSelected) Color.White else Color(0xFF9A9AA6)
+                                        )
+                                    }
                                 }
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = preset.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isSelected) Color.White else Color(0xFF9A9AA6)
-                            )
+                        }
+
+                        SettingsSwitchRow(
+                            title = "24-Hour (Airport Time)",
+                            subtitle = "Off uses 12-hour AM / PM format",
+                            checked = use24Hour,
+                            onCheckedChange = { scope.launch { prefs.setUse24HourFormat(it) } }
+                        )
+
+                        HorizontalDivider(color = Color(0xFF28282E))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { exportLauncher.launch("falarmy-backup.json") },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Export JSON")
+                            }
+                            OutlinedButton(
+                                onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Import JSON")
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = { showAudioCredits = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Bundled Audio & Artist Credits")
                         }
                     }
-                }
-            }
 
-            SettingsSwitchRow(
-                title = "24-Hour (Airport Time)",
-                subtitle = "Off uses 12-hour AM / PM format",
-                checked = use24Hour,
-                onCheckedChange = { scope.launch { prefs.setUse24HourFormat(it) } }
-            )
-
-            SettingsSwitchRow(
-                title = "Force Speaker for Alarms",
-                subtitle = "Play alarm through phone speaker even with Bluetooth connected",
-                checked = forceSpeaker,
-                onCheckedChange = { scope.launch { prefs.setForceSpeakerForAlarms(it) } }
-            )
-
-            Column {
-                Text("Read Current Time Aloud", color = Color.White, fontWeight = FontWeight.Medium)
-                Text(
-                    text = "Speaks the current time periodically while an alarm rings",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF9A9AA6)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0, 15, 30, 60).forEach { sec ->
-                        FilterChip(
-                            selected = speakTimeInterval == sec,
-                            onClick = { scope.launch { prefs.setSpeakTimeIntervalSeconds(sec) } },
-                            label = { Text(if (sec == 0) "Off" else "${sec}s") }
-                        )
-                    }
-                }
-            }
-
-            HorizontalDivider(color = Color(0xFF28282E))
-
-            SettingsSwitchRow(
-                title = "Show Mini Timer",
-                subtitle = "Floating pill when backgrounded while a timer runs",
-                checked = showMiniTimer,
-                onCheckedChange = { enabled ->
-                    if (enabled && !Settings.canDrawOverlays(context)) {
-                        overlayPermissionLauncher.launch(
-                            Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${context.packageName}")
+                    SettingsTab.ALARM -> {
+                        OutlinedButton(
+                            onClick = {
+                                container.haptics.buttonClick()
+                                scope.launch {
+                                    val triggerAt = System.currentTimeMillis() + 5_000L
+                                    val now = LocalTime.now()
+                                    val testAlarm = AlarmEntity(
+                                        hour = now.hour,
+                                        minute = now.minute,
+                                        label = "Test Alarm",
+                                        gradualRampSeconds = 5,
+                                        snoozeMinutes = 1,
+                                        maxSnoozeCount = 1,
+                                        isEnabled = true
+                                    )
+                                    val id = alarmDao.upsert(testAlarm)
+                                    container.alarmScheduler.schedule(
+                                        alarm = testAlarm.copy(id = id),
+                                        triggerAtMillis = triggerAt
+                                    )
+                                    statusMessage = "Test alarm scheduled in 5 seconds"
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.NotificationsActive,
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 8.dp)
                             )
+                            Text("Test Alarm")
+                        }
+
+                        SettingsSwitchRow(
+                            title = "Force Speaker for Alarms",
+                            subtitle = "Play alarm through phone speaker even with Bluetooth connected",
+                            checked = forceSpeaker,
+                            onCheckedChange = { scope.launch { prefs.setForceSpeakerForAlarms(it) } }
                         )
-                    } else {
-                        scope.launch { prefs.setShowMiniTimer(enabled) }
+
+                        HorizontalDivider(color = Color(0xFF28282E))
+
+                        OutlinedButton(
+                            onClick = {
+                                context.startActivity(PreflightChecker.accessibilitySettingsIntent())
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            val status = remember { PreflightChecker.check(context) }
+                            Text(
+                                when {
+                                    status.hasWriteSecureSettings -> "Power-Off Guard: Auto-Toggle (GPay Safe)"
+                                    status.isPowerMenuGuardEnabled -> "Power-Off Guard: Enabled (Accessibility)"
+                                    else -> "Enable Power-Off Guard (Accessibility)"
+                                }
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_NFC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Pixel NFC Unlock Settings")
+                        }
+                    }
+
+                    SettingsTab.TIMER -> {
+                        SettingsSwitchRow(
+                            title = "Show Mini Timer",
+                            subtitle = "Floating pill when backgrounded while a timer runs",
+                            checked = showMiniTimer,
+                            onCheckedChange = { enabled ->
+                                if (enabled && !Settings.canDrawOverlays(context)) {
+                                    overlayPermissionLauncher.launch(
+                                        Intent(
+                                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                            Uri.parse("package:${context.packageName}")
+                                        )
+                                    )
+                                } else {
+                                    scope.launch { prefs.setShowMiniTimer(enabled) }
+                                }
+                            }
+                        )
+
+                        SettingsSwitchRow(
+                            title = "Auto-Start Timer Presets",
+                            subtitle = "Start countdown immediately when tapping a preset chip",
+                            checked = autoStartPresets,
+                            onCheckedChange = { scope.launch { prefs.setAutoStartPresets(it) } }
+                        )
                     }
                 }
-            )
 
-            SettingsSwitchRow(
-                title = "Auto-Start Timer Presets",
-                subtitle = "Start countdown immediately when tapping a preset chip",
-                checked = autoStartPresets,
-                onCheckedChange = { scope.launch { prefs.setAutoStartPresets(it) } }
-            )
-
-            HorizontalDivider(color = Color(0xFF28282E))
-
-            OutlinedButton(
-                onClick = {
-                    context.startActivity(PreflightChecker.accessibilitySettingsIntent())
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                val status = remember { PreflightChecker.check(context) }
-                Text(
-                    when {
-                        status.hasWriteSecureSettings -> "Power-Off Guard: Auto-Toggle (GPay Safe)"
-                        status.isPowerMenuGuardEnabled -> "Power-Off Guard: Enabled (Accessibility)"
-                        else -> "Enable Power-Off Guard (Accessibility)"
-                    }
-                )
-            }
-
-            OutlinedButton(
-                onClick = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_NFC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                statusMessage?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
                     )
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Pixel NFC Unlock Settings")
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { exportLauncher.launch("falarmy-backup.json") },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Export JSON")
                 }
-                OutlinedButton(
-                    onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Import JSON")
-                }
-            }
 
-            OutlinedButton(
-                onClick = { showAudioCredits = true },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Bundled Audio & Artist Credits")
+                Spacer(modifier = Modifier.height(8.dp))
             }
-
-            statusMessage?.let { msg ->
-                Text(
-                    text = msg,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 

@@ -173,6 +173,7 @@ fun AlarmEditorSheet(
     var snoozeMinutes by remember { mutableIntStateOf(initialAlarm?.snoozeMinutes ?: 5) }
     var maxSnoozeCount by remember { mutableIntStateOf(initialAlarm?.maxSnoozeCount ?: 0) }
     var wakeUpCheckMinutes by remember { mutableStateOf(initialAlarm?.wakeUpCheckMinutes) }
+    var speakTimeIntervalSeconds by remember { mutableIntStateOf(initialAlarm?.speakTimeIntervalSeconds ?: 0) }
     var showNfcRegister by remember { mutableStateOf(false) }
     var editingNfcIndex by remember { mutableStateOf<Int?>(null) }
     var previewMission by remember { mutableStateOf<MissionConfig?>(null) }
@@ -260,6 +261,7 @@ fun AlarmEditorSheet(
                                 snoozeMinutes = snoozeMinutes,
                                 maxSnoozeCount = maxSnoozeCount,
                                 wakeUpCheckMinutes = wakeUpCheckMinutes,
+                                speakTimeIntervalSeconds = speakTimeIntervalSeconds,
                                 missionsJson = MissionRunner.encodeMissions(missions.toList())
                             )
                             onSave(entity)
@@ -605,6 +607,30 @@ fun AlarmEditorSheet(
                                     wakeUpCheckMinutes = mins
                                 },
                                 label = { Text(if (mins == null) "Off" else "${mins}m") }
+                            )
+                        }
+                    }
+                }
+
+                // Read Current Time Aloud
+                Column {
+                    Text(
+                        text = if (speakTimeIntervalSeconds == 0) {
+                            "Read Current Time Aloud: Off"
+                        } else {
+                            "Read Current Time Aloud: Every ${speakTimeIntervalSeconds}s"
+                        },
+                        color = Color.White
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0, 15, 30, 60).forEach { sec ->
+                            FilterChip(
+                                selected = speakTimeIntervalSeconds == sec,
+                                onClick = {
+                                    haptics.buttonClick()
+                                    speakTimeIntervalSeconds = sec
+                                },
+                                label = { Text(if (sec == 0) "Off" else "${sec}s") }
                             )
                         }
                     }

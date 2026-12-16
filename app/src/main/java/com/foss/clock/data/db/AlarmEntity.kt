@@ -19,5 +19,6 @@ data class AlarmEntity(
     val snoozeMinutes: Int = 5,
     val maxSnoozeCount: Int = 0, // 0 = disabled
     val wakeUpCheckMinutes: Int? = null, // null = disabled
+    val speakTimeIntervalSeconds: Int = 0, // 0 = disabled
     val missionsJson: String = "[]" // Serialized List<MissionConfig>
 )

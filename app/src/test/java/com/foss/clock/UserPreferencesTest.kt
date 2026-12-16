@@ -64,11 +64,5 @@ class UserPreferencesTest {
 
         prefs.setAutoStartPresets(false)
         assertFalse(prefs.autoStartPresets.first())
-
-        prefs.setSpeakTimeIntervalSeconds(-15)
-        assertEquals(0, prefs.speakTimeIntervalSeconds.first())
-
-        prefs.setSpeakTimeIntervalSeconds(60)
-        assertEquals(60, prefs.speakTimeIntervalSeconds.first())
     }
 }
