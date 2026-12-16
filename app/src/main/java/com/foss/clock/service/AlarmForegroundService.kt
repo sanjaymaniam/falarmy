@@ -63,6 +63,7 @@ class AlarmForegroundService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var mediaPlayer: MediaPlayer? = null
+    private val audioFocusController by lazy { AlarmAudioFocusController(this) }
     private var rampJob: Job? = null
     private var ttsJob: Job? = null
     private var tts: TextToSpeech? = null
@@ -276,6 +277,8 @@ class AlarmForegroundService : Service() {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 
+        audioFocusController.requestFocus(audioAttributes)
+
         val player = MediaPlayer().apply {
             setAudioAttributes(audioAttributes)
             isLooping = true
@@ -300,6 +303,7 @@ class AlarmForegroundService : Service() {
 
         if (!started) {
             player.release()
+            audioFocusController.abandonFocus()
         }
     }
 
@@ -337,6 +341,7 @@ class AlarmForegroundService : Service() {
             player.release()
         }
         mediaPlayer = null
+        audioFocusController.abandonFocus()
     }
 
     private fun startSpokenTimeAnnouncer(intervalSeconds: Int, use24Hour: Boolean) {

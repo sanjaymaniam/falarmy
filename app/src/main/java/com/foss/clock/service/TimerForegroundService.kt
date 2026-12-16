@@ -56,6 +56,7 @@ class TimerForegroundService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var tickerJob: Job? = null
     private var mediaPlayer: MediaPlayer? = null
+    private val audioFocusController by lazy { AlarmAudioFocusController(this) }
     private var wakeLock: PowerManager.WakeLock? = null
     private var miniOverlayDismissedByUser: Boolean = false
 
@@ -343,9 +344,12 @@ class TimerForegroundService : Service() {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 
+        audioFocusController.requestFocus(attrs)
+
         val player = MediaPlayer().apply {
             setAudioAttributes(attrs)
             isLooping = true
+            setVolume(1.0f, 1.0f)
         }
         val ok = runCatching {
             player.setDataSource(this, uri)
@@ -353,7 +357,10 @@ class TimerForegroundService : Service() {
             player.start()
             mediaPlayer = player
         }.isSuccess
-        if (!ok) player.release()
+        if (!ok) {
+            player.release()
+            audioFocusController.abandonFocus()
+        }
     }
 
     private fun stopExpiredAudio() {
@@ -362,6 +369,7 @@ class TimerForegroundService : Service() {
             p.release()
         }
         mediaPlayer = null
+        audioFocusController.abandonFocus()
     }
 
     private fun startExpiredVibration() {
