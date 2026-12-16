@@ -2,8 +2,7 @@
   <img src="docs/logo.png" width="120" alt="Falarmy App Icon" />
   <h1>Falarmy</h1>
   <p>
-    A privacy-first, 100% offline, open-source Android clock application engineered for the Google Pixel 10 Pro.<br />
-    Combines an Alarmy-style mission-based alarm clock (Math, NFC, Step Count) with a One UI-inspired Timer in a true-black OLED Material 3 interface.
+    Ad-free, open-source, pure black OLED Android mission based alarm (Math, Step Counts, NFC)
   </p>
 
   <p>
@@ -16,7 +15,7 @@
   </p>
 
   <p>
-    <a href="#what-falarmy-offers">Features</a> •
+    <a href="#features">Features</a> •
     <a href="#requirements--build">Build</a> •
     <a href="#package-structure">Architecture</a> •
     <a href="#audio-credits">Credits</a> •
@@ -24,7 +23,7 @@
   </p>
 </div>
 
-## What Falarmy Offers
+## Features
 
 ### Mission-Based Alarms & Flexible Scheduling
 Manage repeating or one-time alarms on a true-black OLED screen, test alarms anytime, and fine-tune every detail—12h/24h time, weekday/weekend presets, **Skip next occurrence**, custom labels, volume, and gradual volume ramp.
