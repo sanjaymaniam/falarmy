@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val accentName by userPreferences.accentColorName.collectAsStateWithLifecycle(
-                initialValue = "DYNAMIC"
+                initialValue = "LILAC"
             )
             FalarmyTheme(accentPreset = AccentPreset.fromName(accentName)) {
                 FalarmyRoot(initialTab = initialTab)

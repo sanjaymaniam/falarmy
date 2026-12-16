@@ -21,11 +21,11 @@ class UserPreferences(deviceProtectedContext: Context) {
     private val dataStore = deviceProtectedContext.userPrefsDataStore
 
     val useDynamicColor: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_USE_DYNAMIC_COLOR] ?: true
+        prefs[KEY_USE_DYNAMIC_COLOR] ?: false
     }
 
     val accentColorName: Flow<String> = dataStore.data.map { prefs ->
-        prefs[KEY_ACCENT_COLOR_NAME] ?: if (prefs[KEY_USE_DYNAMIC_COLOR] == false) "LILAC" else "DYNAMIC"
+        prefs[KEY_ACCENT_COLOR_NAME] ?: if (prefs[KEY_USE_DYNAMIC_COLOR] == true) "DYNAMIC" else "LILAC"
     }
 
     val use24HourFormat: Flow<Boolean> = dataStore.data.map { prefs ->
@@ -33,15 +33,15 @@ class UserPreferences(deviceProtectedContext: Context) {
     }
 
     val forceSpeakerForAlarms: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_FORCE_SPEAKER] ?: false
+        prefs[KEY_FORCE_SPEAKER] ?: true
     }
 
     val showMiniTimer: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_SHOW_MINI_TIMER] ?: false
+        prefs[KEY_SHOW_MINI_TIMER] ?: true
     }
 
     val autoStartPresets: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[KEY_AUTO_START_PRESETS] ?: false
+        prefs[KEY_AUTO_START_PRESETS] ?: true
     }
 
     val speakTimeIntervalSeconds: Flow<Int> = dataStore.data.map { prefs ->

@@ -78,7 +78,7 @@ class AlarmActivity : ComponentActivity() {
 
         setContent {
             val prefs = (application as ClockApplication).container.userPreferences
-            val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "DYNAMIC")
+            val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "LILAC")
             val use24Hour by prefs.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
 
             val ringingState by AlarmForegroundService.ringingState.collectAsStateWithLifecycle()

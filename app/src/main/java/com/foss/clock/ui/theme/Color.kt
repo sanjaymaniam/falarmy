@@ -25,6 +25,6 @@ enum class AccentPreset(
 
     companion object {
         fun fromName(name: String?): AccentPreset =
-            entries.firstOrNull { it.name == name } ?: DYNAMIC
+            entries.firstOrNull { it.name == name } ?: LILAC
     }
 }

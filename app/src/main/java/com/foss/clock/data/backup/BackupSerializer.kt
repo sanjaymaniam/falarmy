@@ -37,10 +37,10 @@ data class BackupPreset(
 
 @Serializable
 data class BackupPrefs(
-    val useDynamicColor: Boolean = true,
-    val forceSpeakerForAlarms: Boolean = false,
-    val showMiniTimer: Boolean = false,
-    val autoStartPresets: Boolean = false,
+    val useDynamicColor: Boolean = false,
+    val forceSpeakerForAlarms: Boolean = true,
+    val showMiniTimer: Boolean = true,
+    val autoStartPresets: Boolean = true,
     val speakTimeIntervalSeconds: Int = 0
 )
 

@@ -110,7 +110,7 @@ fun AlarmEditorSheet(
     val context = LocalContext.current
     val prefs = (context.applicationContext as ClockApplication).container.userPreferences
     val use24HourPref by prefs.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
-    val forceSpeaker by prefs.forceSpeakerForAlarms.collectAsStateWithLifecycle(initialValue = false)
+    val forceSpeaker by prefs.forceSpeakerForAlarms.collectAsStateWithLifecycle(initialValue = true)
     val scope = rememberCoroutineScope()
 
     val soundPreviewPlayer = remember(context) { AlarmSoundPreviewPlayer(context, scope) }

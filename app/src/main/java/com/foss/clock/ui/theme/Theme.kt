@@ -9,7 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun FalarmyTheme(
-    accentPreset: AccentPreset = AccentPreset.DYNAMIC,
+    accentPreset: AccentPreset = AccentPreset.LILAC,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current

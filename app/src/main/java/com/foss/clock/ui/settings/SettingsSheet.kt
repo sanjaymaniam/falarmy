@@ -71,12 +71,12 @@ fun SettingsSheet(
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "DYNAMIC")
+    val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "LILAC")
     val selectedAccent = AccentPreset.fromName(accentName)
     val use24Hour by prefs.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
-    val forceSpeaker by prefs.forceSpeakerForAlarms.collectAsStateWithLifecycle(initialValue = false)
-    val showMiniTimer by prefs.showMiniTimer.collectAsStateWithLifecycle(initialValue = false)
-    val autoStartPresets by prefs.autoStartPresets.collectAsStateWithLifecycle(initialValue = false)
+    val forceSpeaker by prefs.forceSpeakerForAlarms.collectAsStateWithLifecycle(initialValue = true)
+    val showMiniTimer by prefs.showMiniTimer.collectAsStateWithLifecycle(initialValue = true)
+    val autoStartPresets by prefs.autoStartPresets.collectAsStateWithLifecycle(initialValue = true)
     val speakTimeInterval by prefs.speakTimeIntervalSeconds.collectAsStateWithLifecycle(initialValue = 0)
 
     var statusMessage by remember { mutableStateOf<String?>(null) }

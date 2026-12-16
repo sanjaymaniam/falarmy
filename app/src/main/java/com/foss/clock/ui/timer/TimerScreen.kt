@@ -52,7 +52,7 @@ fun TimerScreen(
 
     val presets by container.presetManager.presets.collectAsStateWithLifecycle(initialValue = emptyList())
     val activeTimers by timerDao.observeActiveTimers().collectAsStateWithLifecycle(initialValue = emptyList())
-    val autoStartPresets by container.userPreferences.autoStartPresets.collectAsStateWithLifecycle(initialValue = false)
+    val autoStartPresets by container.userPreferences.autoStartPresets.collectAsStateWithLifecycle(initialValue = true)
 
     val scope = rememberCoroutineScope()
 
