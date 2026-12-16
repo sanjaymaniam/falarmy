@@ -17,6 +17,7 @@
   <p>
     <a href="#features">Features</a> •
     <a href="#requirements--build">Build</a> •
+    <a href="#permissions--sideloading-setup">Permissions</a> •
     <a href="#package-structure">Architecture</a> •
     <a href="#audio-credits">Credits</a> •
     <a href="spec.md">Spec</a>
@@ -97,6 +98,30 @@ Set durations quickly with a scroll-wheel picker and one-tap preset circles (suc
 
 # Install to a connected device
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Permissions & Sideloading Setup
+
+### Core Lock-Screen Alarm Permissions
+On first launch, Falarmy prompts you to grant the standard Android permissions needed to wake your device reliably over the lock screen:
+- **Full-Screen Intents** — show the ringing/mission screen over the lock screen
+- **Notifications** — display active alarm and timer foreground notifications
+- **Exact Alarms** — fire alarms at the exact scheduled minute
+- **Battery Unrestricted** — prevent the system from deferring background alarm/timer execution
+
+### Power-Off Guard (Optional — Restricted Settings)
+Power-Off Guard uses an Accessibility Service to block the power menu while an alarm is ringing. Because Android 13+ restricts Accessibility Services for sideloaded APKs (`adb` or manual APK installs), **Falarmy Power-Off Guard** will initially appear greyed out with *"Controlled by restricted setting"*.
+
+Tap **Set up Power-Off Guard** in the app and follow the 3-step guide:
+1. **Trigger the Restricted Settings prompt:** Tap **Open Accessibility**, then tap **Falarmy Power-Off Guard**. Android will show *"App was denied access"* — tap **Close** and return to Falarmy. *(Android hides the unlock option until you trigger this prompt once.)*
+2. **Allow Restricted Settings in App Info:** Tap **Open App Info**, tap the **three-dot menu** (`⋮`) in the top-right corner, and select **Allow restricted settings** (confirm with your PIN or fingerprint).
+3. **Enable Power-Off Guard:** Return to **Accessibility** and toggle **Falarmy Power-Off Guard** on.
+
+*(Samsung One UI users: if Accessibility remains blocked, check that **Auto Blocker** is turned off under **Settings → Security and privacy**.)*
+
+**Via ADB (optional):**
+```bash
+adb shell appops set com.foss.clock ACCESS_RESTRICTED_SETTINGS allow
 ```
 
 ## Package Structure
