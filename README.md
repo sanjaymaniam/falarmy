@@ -2,7 +2,7 @@
   <img src="docs/logo.png" width="120" alt="Falarmy App Icon" />
   <h1>Falarmy</h1>
   <p>
-    Free and open-source Alarmy alternative with pure black OLED Android mission based alarm (Math, Step Counts, NFC)
+    Free and open-source Alarmy alternative with chained mission based alarms (Math, Step Counts, NFC)
   </p>
 
   <p>
