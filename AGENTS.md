@@ -10,3 +10,4 @@ description: Falarmy Android UI, build/deploy, workflow, and alarm behavior guar
 - **Alarm Audio Continuity:** Keep alarm audio continuous during missions (`muteGraceSeconds = 0` by default) unless the user explicitly enables mission audio ducking.
 - **Atomic Commits & Auto-Push:** For every meaningful atomic task completed (a single feature, bug fix, or chore), stage the relevant changes, commit with a concise descriptive message, and automatically push to the remote (`git push`).
 - **Emulator Verification Prompt:** After completing a functional change or bug fix, ask the user if the Android emulator needs to be staged (launched/installed with the latest debug build) for human verification. Do not ask for non-functional changes (docs, config, chores).
+- **Release APK Naming:** When publishing GitHub releases, always name the signed release APK `falarmy-v<version>-release.apk` (e.g., `falarmy-v0.1.1-release.apk`).
