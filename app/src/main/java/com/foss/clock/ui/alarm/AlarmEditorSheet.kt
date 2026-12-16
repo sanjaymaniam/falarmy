@@ -26,12 +26,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Stop
@@ -63,13 +66,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,6 +94,7 @@ import com.foss.clock.domain.alarm.NextAlarmCalculator
 import com.foss.clock.domain.mission.Difficulty
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.MissionRunner
+import com.foss.clock.ui.common.TwoDigitFieldLogic
 import com.foss.clock.ui.ringing.MathMissionScreen
 import com.foss.clock.ui.ringing.NfcMissionScreen
 import com.foss.clock.ui.ringing.StepMissionScreen
@@ -285,22 +295,17 @@ fun AlarmEditorSheet(
                     use24Hour = use24Hour,
                     isPm = isPm,
                     timeUntilText = timeUntilText,
-                    onHourChange = { raw ->
-                        val digits = raw.filter(Char::isDigit).take(2)
+                    onHourChange = { hourText = it },
+                    onMinuteChange = { minuteText = it },
+                    onStepHour = { delta ->
+                        haptics.wheelTick()
+                        val minHour = if (use24Hour) 0 else 1
                         val maxHour = if (use24Hour) 23 else 12
-                        hourText = if (digits.length == 2 && (digits.toIntOrNull() ?: 0) > maxHour) {
-                            maxHour.toString()
-                        } else {
-                            digits
-                        }
+                        hourText = TwoDigitFieldLogic.step(hourText, delta, minHour, maxHour)
                     },
-                    onMinuteChange = { raw ->
-                        val digits = raw.filter(Char::isDigit).take(2)
-                        minuteText = if (digits.length == 2 && (digits.toIntOrNull() ?: 0) > 59) {
-                            "59"
-                        } else {
-                            digits
-                        }
+                    onStepMinute = { delta ->
+                        haptics.wheelTick()
+                        minuteText = TwoDigitFieldLogic.step(minuteText, delta, 0, 59)
                     },
                     onSelectPm = { pm ->
                         haptics.buttonClick()
@@ -922,9 +927,15 @@ private fun AlarmTimeClockCard(
     timeUntilText: String,
     onHourChange: (String) -> Unit,
     onMinuteChange: (String) -> Unit,
+    onStepHour: (Int) -> Unit,
+    onStepMinute: (Int) -> Unit,
     onSelectPm: (Boolean) -> Unit,
     onToggleFormat: (Boolean) -> Unit
 ) {
+    val hourFocusRequester = remember { FocusRequester() }
+    val minuteFocusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -971,7 +982,15 @@ private fun AlarmTimeClockCard(
             TimeDigitTile(
                 value = hourText,
                 hint = if (use24Hour) "HH" else "12",
-                onValueChange = onHourChange
+                minValue = if (use24Hour) 0 else 1,
+                maxValue = if (use24Hour) 23 else 12,
+                fallbackValue = if (use24Hour) 0 else 12,
+                imeAction = ImeAction.Next,
+                focusRequester = hourFocusRequester,
+                onValueChange = onHourChange,
+                onAutoAdvance = { minuteFocusRequester.requestFocus() },
+                onImeAction = { minuteFocusRequester.requestFocus() },
+                onStep = onStepHour
             )
 
             Text(
@@ -988,7 +1007,15 @@ private fun AlarmTimeClockCard(
             TimeDigitTile(
                 value = minuteText,
                 hint = "00",
-                onValueChange = onMinuteChange
+                minValue = 0,
+                maxValue = 59,
+                fallbackValue = 0,
+                imeAction = ImeAction.Done,
+                focusRequester = minuteFocusRequester,
+                onValueChange = onMinuteChange,
+                onAutoAdvance = { focusManager.clearFocus() },
+                onImeAction = { focusManager.clearFocus() },
+                onStep = onStepMinute
             )
 
             if (!use24Hour) {
@@ -1025,52 +1052,134 @@ private fun AlarmTimeClockCard(
 private fun TimeDigitTile(
     value: String,
     hint: String,
-    onValueChange: (String) -> Unit
+    minValue: Int,
+    maxValue: Int,
+    fallbackValue: Int,
+    imeAction: ImeAction,
+    focusRequester: FocusRequester,
+    onValueChange: (String) -> Unit,
+    onAutoAdvance: () -> Unit,
+    onImeAction: () -> Unit,
+    onStep: (Int) -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    var replaceOnNextDigit by remember { mutableStateOf(false) }
+    var selection by remember { mutableStateOf(TextRange(value.length)) }
     val borderColor = if (isFocused) MaterialTheme.colorScheme.primary else Color(0xFF2E2E36)
 
-    Box(
-        modifier = Modifier
-            .size(width = 102.dp, height = 88.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(SurfaceElevated)
-            .border(width = 2.dp, color = borderColor, shape = RoundedCornerShape(20.dp)),
-        contentAlignment = Alignment.Center
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            textStyle = TextStyle(
-                fontSize = 46.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                fontFeatureSettings = "tnum"
-            ),
+        IconButton(
+            onClick = { onStep(+1) },
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowUp,
+                contentDescription = "Increment",
+                tint = Color(0xFF8A8A96)
+            )
+        }
+
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .onFocusChanged { isFocused = it.isFocused },
-            decorationBox = { innerTextField ->
-                Box(contentAlignment = Alignment.Center) {
-                    if (value.isEmpty()) {
-                        Text(
-                            text = hint,
-                            style = TextStyle(
-                                fontSize = 46.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF565660),
-                                fontFeatureSettings = "tnum"
-                            )
-                        )
+                .size(width = 102.dp, height = 84.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(SurfaceElevated)
+                .border(width = 2.dp, color = borderColor, shape = RoundedCornerShape(20.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            BasicTextField(
+                value = TextFieldValue(
+                    text = value,
+                    selection = TextRange(
+                        selection.start.coerceIn(0, value.length),
+                        selection.end.coerceIn(0, value.length)
+                    )
+                ),
+                onValueChange = { newTfv ->
+                    val result = TwoDigitFieldLogic.processEdit(
+                        oldText = value,
+                        newRaw = newTfv.text,
+                        cursorPos = newTfv.selection.end,
+                        replaceOnNextDigit = replaceOnNextDigit,
+                        maxValue = maxValue
+                    )
+                    replaceOnNextDigit = result.replaceOnNextDigit
+                    selection = TextRange(result.cursorOffset)
+                    onValueChange(result.text)
+                    if (result.shouldAutoAdvance) {
+                        onAutoAdvance()
                     }
-                    innerTextField()
+                },
+                singleLine = true,
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = imeAction
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { onImeAction() },
+                    onDone = { onImeAction() }
+                ),
+                textStyle = TextStyle(
+                    fontSize = 46.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    fontFeatureSettings = "tnum"
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
+                    .onFocusChanged { focusState ->
+                        if (focusState.isFocused && !isFocused) {
+                            isFocused = true
+                            replaceOnNextDigit = true
+                            selection = TextRange(0, value.length)
+                        } else if (!focusState.isFocused && isFocused) {
+                            isFocused = false
+                            replaceOnNextDigit = false
+                            val formatted = TwoDigitFieldLogic.formatOnBlur(
+                                text = value,
+                                minValue = minValue,
+                                maxValue = maxValue,
+                                fallbackValue = fallbackValue
+                            )
+                            selection = TextRange(formatted.length)
+                            onValueChange(formatted)
+                        }
+                    },
+                decorationBox = { innerTextField ->
+                    Box(contentAlignment = Alignment.Center) {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = hint,
+                                style = TextStyle(
+                                    fontSize = 46.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF565660),
+                                    fontFeatureSettings = "tnum"
+                                )
+                            )
+                        }
+                        innerTextField()
+                    }
                 }
-            }
-        )
+            )
+        }
+
+        IconButton(
+            onClick = { onStep(-1) },
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowDown,
+                contentDescription = "Decrement",
+                tint = Color(0xFF8A8A96)
+            )
+        }
     }
 }
 

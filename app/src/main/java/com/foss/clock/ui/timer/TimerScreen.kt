@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
@@ -28,15 +29,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.TimerPresetEntity
 import com.foss.clock.service.TimerForegroundService
+import com.foss.clock.ui.common.TwoDigitFieldLogic
 import com.foss.clock.ui.theme.TrueBlack
 import kotlinx.coroutines.launch
 
@@ -173,9 +182,14 @@ private fun PresetEditorDialog(
 ) {
     val initSec = ((initial?.durationMillis ?: 300_000L) / 1000L).toInt()
     var label by remember { mutableStateOf(initial?.label ?: "") }
-    var hours by remember { mutableStateOf((initSec / 3600).toString()) }
-    var minutes by remember { mutableStateOf(((initSec % 3600) / 60).toString()) }
-    var seconds by remember { mutableStateOf((initSec % 60).toString()) }
+    var hours by remember { mutableStateOf(String.format("%02d", (initSec / 3600).coerceIn(0, 99))) }
+    var minutes by remember { mutableStateOf(String.format("%02d", (initSec % 3600) / 60)) }
+    var seconds by remember { mutableStateOf(String.format("%02d", initSec % 60)) }
+
+    val hourFocus = remember { FocusRequester() }
+    val minuteFocus = remember { FocusRequester() }
+    val secondFocus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -190,25 +204,34 @@ private fun PresetEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    TwoDigitPresetField(
                         value = hours,
-                        onValueChange = { if (it.length <= 2) hours = it.filter(Char::isDigit) },
-                        label = { Text("H") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        label = "H",
+                        maxValue = 99,
+                        imeAction = ImeAction.Next,
+                        focusRequester = hourFocus,
+                        onValueChange = { hours = it },
+                        onAdvance = { minuteFocus.requestFocus() },
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    TwoDigitPresetField(
                         value = minutes,
-                        onValueChange = { if (it.length <= 2) minutes = it.filter(Char::isDigit) },
-                        label = { Text("M") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        label = "M",
+                        maxValue = 59,
+                        imeAction = ImeAction.Next,
+                        focusRequester = minuteFocus,
+                        onValueChange = { minutes = it },
+                        onAdvance = { secondFocus.requestFocus() },
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    TwoDigitPresetField(
                         value = seconds,
-                        onValueChange = { if (it.length <= 2) seconds = it.filter(Char::isDigit) },
-                        label = { Text("S") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        label = "S",
+                        maxValue = 59,
+                        imeAction = ImeAction.Done,
+                        focusRequester = secondFocus,
+                        onValueChange = { seconds = it },
+                        onAdvance = { focusManager.clearFocus() },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -237,5 +260,76 @@ private fun PresetEditorDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
+    )
+}
+
+@Composable
+private fun TwoDigitPresetField(
+    value: String,
+    label: String,
+    maxValue: Int,
+    imeAction: ImeAction,
+    focusRequester: FocusRequester,
+    onValueChange: (String) -> Unit,
+    onAdvance: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    var replaceOnNextDigit by remember { mutableStateOf(false) }
+    var selection by remember { mutableStateOf(TextRange(value.length)) }
+
+    OutlinedTextField(
+        value = TextFieldValue(
+            text = value,
+            selection = TextRange(
+                selection.start.coerceIn(0, value.length),
+                selection.end.coerceIn(0, value.length)
+            )
+        ),
+        onValueChange = { newTfv ->
+            val result = TwoDigitFieldLogic.processEdit(
+                oldText = value,
+                newRaw = newTfv.text,
+                cursorPos = newTfv.selection.end,
+                replaceOnNextDigit = replaceOnNextDigit,
+                maxValue = maxValue
+            )
+            replaceOnNextDigit = result.replaceOnNextDigit
+            selection = TextRange(result.cursorOffset)
+            onValueChange(result.text)
+            if (result.shouldAutoAdvance) {
+                onAdvance()
+            }
+        },
+        label = { Text(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Number,
+            imeAction = imeAction
+        ),
+        keyboardActions = KeyboardActions(
+            onNext = { onAdvance() },
+            onDone = { onAdvance() }
+        ),
+        modifier = modifier
+            .focusRequester(focusRequester)
+            .onFocusChanged { focusState ->
+                if (focusState.isFocused && !isFocused) {
+                    isFocused = true
+                    replaceOnNextDigit = true
+                    selection = TextRange(0, value.length)
+                } else if (!focusState.isFocused && isFocused) {
+                    isFocused = false
+                    replaceOnNextDigit = false
+                    val formatted = TwoDigitFieldLogic.formatOnBlur(
+                        text = value,
+                        minValue = 0,
+                        maxValue = maxValue,
+                        fallbackValue = 0
+                    )
+                    selection = TextRange(formatted.length)
+                    onValueChange(formatted)
+                }
+            }
     )
 }

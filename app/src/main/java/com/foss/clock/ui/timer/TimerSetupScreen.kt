@@ -23,12 +23,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Backspace
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,16 +47,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.foss.clock.data.db.TimerPresetEntity
 import com.foss.clock.domain.timer.TimerEngine
+import com.foss.clock.ui.common.MicrowaveTimeState
 import com.foss.clock.ui.theme.DimmedDigit
 import com.foss.clock.ui.theme.PixelHaptics
 import com.foss.clock.ui.theme.SurfaceCard
+import com.foss.clock.ui.theme.SurfaceElevated
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -247,6 +249,7 @@ fun TimerSetupScreen(
             initialHours = hours,
             initialMinutes = minutes,
             initialSeconds = seconds,
+            haptics = haptics,
             onDismiss = { showDirectEntry = false },
             onConfirm = { h, m, s ->
                 hours = h
@@ -362,48 +365,120 @@ private fun DirectTimeEntryDialog(
     initialHours: Int,
     initialMinutes: Int,
     initialSeconds: Int,
+    haptics: PixelHaptics,
     onDismiss: () -> Unit,
     onConfirm: (Int, Int, Int) -> Unit
 ) {
-    var hText by remember { mutableStateOf(initialHours.toString()) }
-    var mText by remember { mutableStateOf(initialMinutes.toString()) }
-    var sText by remember { mutableStateOf(initialSeconds.toString()) }
+    var state by remember {
+        mutableStateOf(MicrowaveTimeState.fromHms(initialHours, initialMinutes, initialSeconds))
+    }
+    val (h, m, s) = state.rawHms()
+    val readoutColor = if (state.hasEdited) Color.White else Color(0xFF8A8A96)
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Enter Duration") },
         text = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = hText,
-                    onValueChange = { if (it.length <= 2) hText = it.filter(Char::isDigit) },
-                    label = { Text("H") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = mText,
-                    onValueChange = { if (it.length <= 2) mText = it.filter(Char::isDigit) },
-                    label = { Text("M") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = sText,
-                    onValueChange = { if (it.length <= 2) sText = it.filter(Char::isDigit) },
-                    label = { Text("S") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f)
-                )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    KeypadUnitReadout(value = h, unit = "h", color = readoutColor)
+                    Text(
+                        text = " : ",
+                        style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, color = readoutColor)
+                    )
+                    KeypadUnitReadout(value = m, unit = "m", color = readoutColor)
+                    Text(
+                        text = " : ",
+                        style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, color = readoutColor)
+                    )
+                    KeypadUnitReadout(value = s, unit = "s", color = readoutColor)
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        listOf(1, 2, 3),
+                        listOf(4, 5, 6),
+                        listOf(7, 8, 9)
+                    ).forEach { rowDigits ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            rowDigits.forEach { digit ->
+                                KeypadDigitButton(
+                                    label = digit.toString(),
+                                    onClick = {
+                                        haptics.buttonClick()
+                                        state = state.appendDigit(digit)
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(SurfaceElevated)
+                                .clickable {
+                                    haptics.buttonClick()
+                                    state = state.clear()
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "CLR",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFB8B8C2)
+                            )
+                        }
+
+                        KeypadDigitButton(
+                            label = "0",
+                            onClick = {
+                                haptics.buttonClick()
+                                state = state.appendDigit(0)
+                            }
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(SurfaceElevated)
+                                .clickable {
+                                    haptics.buttonClick()
+                                    state = state.backspace()
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Backspace,
+                                contentDescription = "Backspace",
+                                tint = Color.White
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    val h = (hText.toIntOrNull() ?: 0).coerceIn(0, 99)
-                    val m = (mText.toIntOrNull() ?: 0).coerceIn(0, 59)
-                    val s = (sText.toIntOrNull() ?: 0).coerceIn(0, 59)
-                    onConfirm(h, m, s)
+                    val (normH, normM, normS) = state.normalizedHms()
+                    onConfirm(normH, normM, normS)
                 }
             ) { Text("Set") }
         },
@@ -411,4 +486,54 @@ private fun DirectTimeEntryDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+@Composable
+private fun KeypadUnitReadout(
+    value: Int,
+    unit: String,
+    color: Color
+) {
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(
+            text = String.format("%02d", value),
+            style = TextStyle(
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold,
+                color = color,
+                fontFeatureSettings = "tnum"
+            )
+        )
+        Text(
+            text = unit,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color(0xFF8A8A96),
+            modifier = Modifier.padding(start = 2.dp, bottom = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun KeypadDigitButton(
+    label: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(64.dp)
+            .clip(CircleShape)
+            .background(SurfaceElevated)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = TextStyle(
+                fontSize = 24.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                fontFeatureSettings = "tnum"
+            )
+        )
+    }
 }
