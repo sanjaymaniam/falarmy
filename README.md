@@ -10,7 +10,7 @@
     <img src="https://img.shields.io/badge/Android-15%2B%20(API%2035%2B)-3DDC84?logo=android&logoColor=white" alt="Android 15+ (API 35+)" />
     <img src="https://img.shields.io/badge/Kotlin-2.1.20-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.1.20" />
     <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-    <img src="https://img.shields.io/badge/Version-0.1.0-8AA381" alt="Version 0.1.0" />
+    <img src="https://img.shields.io/badge/Version-0.1.1-8AA381" alt="Version 0.1.1" />
     <img src="https://img.shields.io/badge/Offline-100%25%20%7C%20Zero%20Telemetry-244225" alt="100% Offline, Zero Telemetry" />
   </p>
 

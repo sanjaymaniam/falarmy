@@ -1,0 +1,6 @@
+What's new in v0.1.1:
+- Grouped Settings into tabs and moved Test Alarm into Settings
+- Made "Read Current Time" configurable per alarm
+- Improved timer and alarm time entry with replace-on-type, auto-advance, steppers, and keypad
+- Added guided Power-Off Guard setup and improved permissions banner
+- Enabled lilac accent, force speaker, mini timer, and auto-start presets by default
