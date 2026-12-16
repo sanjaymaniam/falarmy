@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
+import com.foss.clock.domain.alarm.NextAlarmCalculator
 import com.foss.clock.domain.alarm.PreflightChecker
 import com.foss.clock.domain.alarm.PreflightStatus
 import com.foss.clock.domain.mission.MissionConfig
@@ -58,6 +60,8 @@ import com.foss.clock.ui.theme.SurfaceCard
 import com.foss.clock.ui.theme.SurfaceElevated
 import com.foss.clock.ui.theme.TrueBlack
 import java.time.LocalTime
+import java.time.ZonedDateTime
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,6 +78,16 @@ fun AlarmListScreen(
     val alarms by alarmDao.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val use24Hour by container.userPreferences.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
     val scope = rememberCoroutineScope()
+    val hasEnabledAlarms = alarms.any { it.isEnabled }
+    var now by remember { mutableStateOf(ZonedDateTime.now()) }
+    LaunchedEffect(hasEnabledAlarms) {
+        if (!hasEnabledAlarms) return@LaunchedEffect
+        now = ZonedDateTime.now()
+        while (true) {
+            delay(1_000L)
+            now = ZonedDateTime.now()
+        }
+    }
 
     var showEditor by remember { mutableStateOf(false) }
     var editingAlarm by remember { mutableStateOf<AlarmEntity?>(null) }
@@ -189,6 +203,7 @@ fun AlarmListScreen(
                     AlarmCard(
                         alarm = alarm,
                         use24Hour = use24Hour,
+                        now = now,
                         onClick = {
                             container.haptics.buttonClick()
                             editingAlarm = alarm
@@ -352,6 +367,7 @@ private fun PreflightBanner(
 private fun AlarmCard(
     alarm: AlarmEntity,
     use24Hour: Boolean,
+    now: ZonedDateTime,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit
@@ -359,6 +375,16 @@ private fun AlarmCard(
     val missions = remember(alarm.missionsJson) { MissionRunner.parseMissions(alarm.missionsJson) }
     val repeatSummary = remember(alarm.repeatDaysBitmask, alarm.skipNextOccurrence) {
         formatRepeatSummary(alarm.repeatDaysBitmask, alarm.skipNextOccurrence)
+    }
+    val timeUntilText = remember(
+        alarm.isEnabled,
+        alarm.hour,
+        alarm.minute,
+        alarm.repeatDaysBitmask,
+        alarm.skipNextOccurrence,
+        now
+    ) {
+        if (alarm.isEnabled) NextAlarmCalculator.formatTimeUntil(alarm, now) else null
     }
     val formattedTime = remember(alarm.hour, alarm.minute, use24Hour) {
         if (use24Hour) {
@@ -410,6 +436,15 @@ private fun AlarmCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFFB8B8C2)
                 )
+                if (timeUntilText != null) {
+                    Text(
+                        text = timeUntilText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
                 if (missions.isNotEmpty()) {
                     val missionSummary = missions.joinToString(" → ") { m ->
                         when (m) {
