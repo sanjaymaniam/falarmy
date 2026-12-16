@@ -27,12 +27,14 @@ data class PreflightStatus(
     val isPowerMenuGuardReady: Boolean
         get() = isPowerMenuGuardEnabled || hasWriteSecureSettings
 
-    val allCriticalGranted: Boolean
+    val coreAlarmPermissionsGranted: Boolean
         get() = canUseFullScreenIntent &&
             hasPostNotifications &&
             canScheduleExactAlarms &&
-            isIgnoringBatteryOptimizations &&
-            isPowerMenuGuardReady
+            isIgnoringBatteryOptimizations
+
+    val allCriticalGranted: Boolean
+        get() = coreAlarmPermissionsGranted && isPowerMenuGuardReady
 }
 
 /**
