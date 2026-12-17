@@ -20,11 +20,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
@@ -38,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -46,14 +43,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,9 +59,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
@@ -110,8 +101,6 @@ fun AlarmListScreen(
     var showEditor by remember { mutableStateOf(false) }
     var editingAlarm by remember { mutableStateOf<AlarmEntity?>(null) }
     var alarmPendingDelete by remember { mutableStateOf<AlarmEntity?>(null) }
-    var showPowerGuardSetup by rememberSaveable { mutableStateOf(false) }
-    var dismissedPowerGuardCard by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
@@ -165,15 +154,6 @@ fun AlarmListScreen(
                         onGrantBatteryUnrestricted = {
                             context.startActivity(PreflightChecker.batteryOptimizationSettingsIntent())
                         }
-                    )
-                }
-            }
-
-            if (!preflightStatus.isPowerMenuGuardReady && !dismissedPowerGuardCard) {
-                item(key = "power_off_guard_card") {
-                    PowerOffGuardCard(
-                        onStartSetup = { showPowerGuardSetup = true },
-                        onDismiss = { dismissedPowerGuardCard = true }
                     )
                 }
             }
@@ -253,19 +233,6 @@ fun AlarmListScreen(
 
             item { Spacer(modifier = Modifier.height(16.dp)) }
         }
-    }
-
-    if (showPowerGuardSetup) {
-        PowerOffGuardSetupDialog(
-            isReady = preflightStatus.isPowerMenuGuardReady,
-            onOpenAccessibility = {
-                context.startActivity(PreflightChecker.accessibilitySettingsIntent())
-            },
-            onOpenAppInfo = {
-                context.startActivity(PreflightChecker.appDetailsSettingsIntent(context))
-            },
-            onDismiss = { showPowerGuardSetup = false }
-        )
     }
 
     alarmPendingDelete?.let { alarm ->
@@ -479,254 +446,12 @@ private fun PreflightBanner(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun PowerOffGuardCard(
-    onStartSetup: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Outlined.Shield,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "Power-Off Guard (Optional)",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "Blocks the power menu while an alarm is ringing. Sideloaded apps need a 3-step Accessibility setup.",
+                text = "Optional: Power-Off Guard for sideloaded apps can be configured later in Settings.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    onClick = onStartSetup,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Set up Power-Off Guard")
-                }
-                TextButton(onClick = onDismiss) {
-                    Text("Not now", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-    }
-}
-
-private data class GuardSetupStep(
-    val title: String,
-    val description: String,
-    val actionLabel: String
-)
-
-private val GuardSetupSteps = listOf(
-    GuardSetupStep(
-        title = "1. Trigger Restricted Settings prompt",
-        description = "Open Accessibility and tap Falarmy Power-Off Guard. Android will show \"App was denied access\" — tap Close and return here.",
-        actionLabel = "Open Accessibility"
-    ),
-    GuardSetupStep(
-        title = "2. Allow Restricted Settings in App Info",
-        description = "Open App Info, tap the three-dot menu in the top-right corner, and choose Allow restricted settings.",
-        actionLabel = "Open App Info"
-    ),
-    GuardSetupStep(
-        title = "3. Turn on Power-Off Guard",
-        description = "Return to Accessibility and switch Falarmy Power-Off Guard on.",
-        actionLabel = "Open Accessibility"
-    )
-)
-
-@Composable
-private fun PowerOffGuardSetupDialog(
-    isReady: Boolean,
-    onOpenAccessibility: () -> Unit,
-    onOpenAppInfo: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var currentStep by rememberSaveable { mutableIntStateOf(0) }
-    var launchedStep by rememberSaveable { mutableStateOf<Int?>(null) }
-
-    LaunchedEffect(isReady) {
-        if (isReady) {
-            onDismiss()
-        }
-    }
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                val pending = launchedStep
-                if (pending != null) {
-                    currentStep = minOf(pending + 1, GuardSetupSteps.lastIndex)
-                    launchedStep = null
-                }
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Outlined.Shield,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Enable Power-Off Guard",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Android blocks Accessibility for sideloaded apps until you unlock Restricted Settings. Tap any step below to jump directly.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GuardSetupSteps.forEachIndexed { index, step ->
-                        val isActive = index == currentStep
-                        val isCompleted = index < currentStep
-                        val containerColor = if (isActive) {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        } else {
-                            MaterialTheme.colorScheme.background
-                        }
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(containerColor)
-                                .clickable { currentStep = index }
-                                .padding(12.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (isCompleted) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.CheckCircle,
-                                        contentDescription = "Completed",
-                                        tint = Color(0xFF2E9E5B),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (isActive) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.outline
-                                                }
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "${index + 1}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isActive) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = step.title,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (isActive || isCompleted) {
-                                        MaterialTheme.colorScheme.onSurface
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-
-                            if (isActive) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = step.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Button(
-                                    onClick = {
-                                        launchedStep = index
-                                        if (index == 1) {
-                                            onOpenAppInfo()
-                                        } else {
-                                            onOpenAccessibility()
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(step.actionLabel)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = onDismiss) {
-                        Text("Close", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
         }
     }
 }

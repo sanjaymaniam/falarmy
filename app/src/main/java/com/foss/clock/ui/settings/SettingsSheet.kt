@@ -1,5 +1,8 @@
 package com.foss.clock.ui.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -27,10 +30,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -38,24 +45,33 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
@@ -85,6 +101,21 @@ fun SettingsSheet(
     val alarmDao = container.database.alarmDao()
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var preflightStatus by remember { mutableStateOf(PreflightChecker.check(context)) }
+    var showPowerGuardSetup by rememberSaveable { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                preflightStatus = PreflightChecker.check(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "LILAC")
     val selectedAccent = AccentPreset.fromName(accentName)
@@ -407,18 +438,23 @@ fun SettingsSheet(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                         OutlinedButton(
-                            onClick = {
-                                context.startActivity(PreflightChecker.accessibilitySettingsIntent())
-                            },
+                            onClick = { showPowerGuardSetup = true },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            val status = remember { PreflightChecker.check(context) }
                             Text(
                                 when {
-                                    status.hasWriteSecureSettings -> "Power-Off Guard: Auto-Toggle (GPay Safe)"
-                                    status.isPowerMenuGuardEnabled -> "Power-Off Guard: Enabled (Accessibility)"
-                                    else -> "Enable Power-Off Guard (Accessibility)"
+                                    preflightStatus.hasWriteSecureSettings -> "Power-Off Guard: Auto-Toggle (GPay Safe)"
+                                    preflightStatus.isPowerMenuGuardEnabled -> "Power-Off Guard: Enabled (Manual)"
+                                    else -> "Power-Off Guard (Optional)"
                                 }
+                            )
+                        }
+
+                        if (preflightStatus.isPowerMenuGuardEnabled && !preflightStatus.hasWriteSecureSettings) {
+                            Text(
+                                text = "Manual Accessibility is active. Google Pay may block payments unless you switch to Auto-Toggle (ADB/Shizuku) or turn it off.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
@@ -509,6 +545,284 @@ fun SettingsSheet(
                 TextButton(onClick = { showAudioCredits = false }) { Text("Close") }
             }
         )
+    }
+
+    if (showPowerGuardSetup) {
+        PowerOffGuardSetupDialog(
+            hasWriteSecureSettings = preflightStatus.hasWriteSecureSettings,
+            isAccessibilityEnabled = preflightStatus.isPowerMenuGuardEnabled,
+            onCopyAdbCommand = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(
+                    ClipData.newPlainText(
+                        "Power-Off Guard ADB command",
+                        "adb shell pm grant com.foss.clock android.permission.WRITE_SECURE_SETTINGS"
+                    )
+                )
+                statusMessage = "Copied ADB command to clipboard"
+            },
+            onOpenAccessibility = {
+                context.startActivity(PreflightChecker.accessibilitySettingsIntent())
+            },
+            onOpenAppInfo = {
+                context.startActivity(PreflightChecker.appDetailsSettingsIntent(context))
+            },
+            onDismiss = { showPowerGuardSetup = false }
+        )
+    }
+}
+
+private data class GuardSetupStep(
+    val title: String,
+    val description: String,
+    val actionLabel: String
+)
+
+private val GuardSetupSteps = listOf(
+    GuardSetupStep(
+        title = "1. Trigger Restricted Settings prompt",
+        description = "Open Accessibility and tap Falarmy Power-Off Guard. Android will show \"App was denied access\" — tap Close and return here.",
+        actionLabel = "Open Accessibility"
+    ),
+    GuardSetupStep(
+        title = "2. Allow Restricted Settings in App Info",
+        description = "Open App Info, tap the three-dot menu in the top-right corner, and choose Allow restricted settings.",
+        actionLabel = "Open App Info"
+    ),
+    GuardSetupStep(
+        title = "3. Turn on Power-Off Guard",
+        description = "Return to Accessibility and switch Falarmy Power-Off Guard on.",
+        actionLabel = "Open Accessibility"
+    )
+)
+
+@Composable
+private fun PowerOffGuardSetupDialog(
+    hasWriteSecureSettings: Boolean,
+    isAccessibilityEnabled: Boolean,
+    onCopyAdbCommand: () -> Unit,
+    onOpenAccessibility: () -> Unit,
+    onOpenAppInfo: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var showManualSteps by rememberSaveable { mutableStateOf(false) }
+    var currentStep by rememberSaveable { mutableIntStateOf(0) }
+    var launchedStep by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val pending = launchedStep
+                if (pending != null) {
+                    currentStep = minOf(pending + 1, GuardSetupSteps.lastIndex)
+                    launchedStep = null
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Outlined.Shield,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Power-Off Guard (Optional)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Dismisses the power menu while an alarm is ringing. Sideloaded apps with Accessibility enabled during normal use will trigger Google Pay blocks.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = if (hasWriteSecureSettings) {
+                            "Auto-Toggle Active (GPay Safe)"
+                        } else {
+                            "Recommended: Auto-Toggle via ADB or Shizuku"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Grant WRITE_SECURE_SETTINGS once via PC ADB or on-device with Shizuku/LADB so Falarmy enables Accessibility only while an alarm rings:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "adb shell pm grant com.foss.clock android.permission.WRITE_SECURE_SETTINGS",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    OutlinedButton(
+                        onClick = onCopyAdbCommand,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .padding(end = 4.dp)
+                        )
+                        Text("Copy ADB Command")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                TextButton(
+                    onClick = { showManualSteps = !showManualSteps },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        when {
+                            showManualSteps -> "Hide Manual Accessibility Setup"
+                            isAccessibilityEnabled -> "Manage Manual Accessibility (Enabled)"
+                            else -> "Manual Accessibility Setup (No GPay)"
+                        }
+                    )
+                }
+
+                if (showManualSteps) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GuardSetupSteps.forEachIndexed { index, step ->
+                            val isActive = index == currentStep
+                            val isCompleted = index < currentStep
+                            val containerColor = if (isActive) {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            } else {
+                                MaterialTheme.colorScheme.background
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(containerColor)
+                                    .clickable { currentStep = index }
+                                    .padding(12.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (isCompleted) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.CheckCircle,
+                                            contentDescription = "Completed",
+                                            tint = Color(0xFF2E9E5B),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (isActive) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.outline
+                                                    }
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "${index + 1}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isActive) {
+                                                    MaterialTheme.colorScheme.onPrimary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = step.title,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (isActive || isCompleted) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+
+                                if (isActive) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = step.description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Button(
+                                        onClick = {
+                                            launchedStep = index
+                                            if (index == 1) {
+                                                onOpenAppInfo()
+                                            } else {
+                                                onOpenAccessibility()
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(step.actionLabel)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Close", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
     }
 }
 
