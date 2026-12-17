@@ -109,8 +109,36 @@ On first launch, Falarmy prompts you to grant the standard Android permissions n
 - **Exact Alarms** — fire alarms at the exact scheduled minute
 - **Battery Unrestricted** — prevent the system from deferring background alarm/timer execution
 
-### Power-Off Guard (Optional — Restricted Settings)
-Power-Off Guard uses an Accessibility Service to block the power menu while an alarm is ringing. Because Android 13+ restricts Accessibility Services for sideloaded APKs (`adb` or manual APK installs), **Falarmy Power-Off Guard** will initially appear greyed out with *"Controlled by restricted setting"*.
+### Power-Off Guard (Optional)
+Power-Off Guard uses an Accessibility Service (`PowerMenuGuardService`) to dismiss the system power menu while an alarm is actively ringing.
+
+> **Important for Google Pay / UPI / Banking App Users:**
+> Google Pay blocks payments (`"Payments blocked for safety"`) whenever a **sideloaded** app has an Accessibility Service enabled during normal phone use.
+> To use Power-Off Guard **without** breaking Google Pay, use **Option 1** or **Option 2** below to grant `WRITE_SECURE_SETTINGS`. Falarmy will then keep the Accessibility Service **disabled during normal use**, automatically enabling it only while an alarm is ringing and turning it back off as soon as the alarm stops.
+
+#### Option 1: GPay-Safe Auto-Toggle via ADB (PC)
+With USB Debugging enabled and your phone connected to a computer:
+```bash
+# Allow restricted settings (Android 13+ sideloaded APKs)
+adb shell appops set com.foss.clock ACCESS_RESTRICTED_SETTINGS allow
+
+# Grant WRITE_SECURE_SETTINGS so Falarmy auto-toggles Power-Off Guard only while ringing
+adb shell pm grant com.foss.clock android.permission.WRITE_SECURE_SETTINGS
+```
+Once granted, Falarmy's Settings will show **`Power-Off Guard: Auto-Toggle (GPay Safe)`**. Make sure **Falarmy Power-Off Guard** is turned **off** in **Settings → Accessibility → Downloaded apps** during normal use (if you previously turned it on manually, turn it off and restart your phone to clear any GPay block).
+
+#### Option 2: GPay-Safe Auto-Toggle On-Device via Shizuku or LADB (No PC Required)
+On Android 11+, you can grant the same permissions directly on your phone using **Wireless Debugging**:
+1. Install **[Shizuku](https://shizuku.rikka.app/)** (or **LADB**) and pair it with **Developer options → Wireless debugging** on your phone.
+2. Open a local shell (e.g., **Termux** or **aShell** authorized through Shizuku, or directly inside **LADB**) and run:
+   ```bash
+   pm grant com.foss.clock android.permission.WRITE_SECURE_SETTINGS
+   ```
+   *(If Android 13+ restricted settings also need unlocking via shell, run `appops set com.foss.clock ACCESS_RESTRICTED_SETTINGS allow` as well.)*
+3. Confirm in Falarmy Settings that it shows **`Power-Off Guard: Auto-Toggle (GPay Safe)`**. You do not need to keep Shizuku running afterward—`WRITE_SECURE_SETTINGS` persists across reboots.
+
+#### Option 3: Manual Accessibility Toggle (If You Don't Use GPay / Blocking Banking Apps)
+Because Android 13+ restricts Accessibility Services for sideloaded APKs, **Falarmy Power-Off Guard** will initially appear greyed out with *"Controlled by restricted setting"*.
 
 Tap **Set up Power-Off Guard** in the app and follow the 3-step guide:
 1. **Trigger the Restricted Settings prompt:** Tap **Open Accessibility**, then tap **Falarmy Power-Off Guard**. Android will show *"App was denied access"* — tap **Close** and return to Falarmy. *(Android hides the unlock option until you trigger this prompt once.)*
@@ -119,10 +147,7 @@ Tap **Set up Power-Off Guard** in the app and follow the 3-step guide:
 
 *(Samsung One UI users: if Accessibility remains blocked, check that **Auto Blocker** is turned off under **Settings → Security and privacy**.)*
 
-**Via ADB (optional):**
-```bash
-adb shell appops set com.foss.clock ACCESS_RESTRICTED_SETTINGS allow
-```
+> If Google Pay blocks payments after enabling Option 3, go to **Settings → Accessibility → Downloaded apps**, turn **off** **Falarmy Power-Off Guard**, and **restart your phone**.
 
 ## Package Structure
 
