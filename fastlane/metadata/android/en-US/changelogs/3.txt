@@ -1,0 +1,5 @@
+What's new in v0.1.2:
+- Added light mode support with System theme as default and soft off-white palette
+- Fixed two-digit clock field numeric entry and focus handling
+- Moved Power-Off Guard setup from preflight banner into Settings
+- Updated sideloading/permissions guidance and README documentation
