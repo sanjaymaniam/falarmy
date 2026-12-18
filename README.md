@@ -64,9 +64,9 @@ Most mission-based alarm apps lock essential wake-up tools behind subscriptions,
   - **Flexible Scheduling:** Repeating or one-time alarms, 12h/24h support, weekday/weekend presets, custom labels, and **Skip next occurrence**
   - **Audio Controls:** Custom volume, gradual volume ramp, and **Test Alarm** anytime
   - **Custom & Randomized Sounds:** Bundled Creative Commons tracks, custom audio file import, and **Multi-select & Random** playback so you don't habituate to one tone
-- **One UI-Inspired Timer**
+- **One UI-Inspired Timer** *(built because the Pixel timer lacks a repeat/restart button)*
   - **Quick Setup:** Scroll-wheel duration picker and one-tap preset circles (Coffee, Tea, Journal)
-  - **Active Timer Controls:** Circular progress ring, exact completion time, `+1:00` quick-add, tap-to-label, and multiple concurrent timers
+  - **Active Timer Controls:** Circular progress ring, exact completion time, `+1:00` quick-add, tap-to-label, multiple concurrent timers, and a one-tap **Restart** button on completion
 - **Design & Privacy**
   - **Material 3 UI:** True-black OLED dark mode, Pixel haptics, and Jetpack Compose UI
   - **Offline & Resilient:** Device Protected Storage (Direct Boot), JSON backup, zero network permissions/telemetry
