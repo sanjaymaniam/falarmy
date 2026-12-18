@@ -10,8 +10,8 @@ import androidx.core.content.ContextCompat
 /**
  * Dynamically enables [PowerMenuGuardService] only while an alarm is ringing when
  * [Manifest.permission.WRITE_SECURE_SETTINGS] has been granted via ADB, keeping the
- * accessibility service disabled during normal phone use so payment/banking apps
- * (such as Google Pay) are not blocked.
+ * accessibility service disabled during normal phone use so banking and regulated apps
+ * are not blocked.
  */
 object PowerMenuGuardController {
 

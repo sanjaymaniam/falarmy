@@ -443,7 +443,7 @@ fun SettingsSheet(
                         ) {
                             Text(
                                 when {
-                                    preflightStatus.hasWriteSecureSettings -> "Power-Off Guard: Auto-Toggle (GPay Safe)"
+                                    preflightStatus.hasWriteSecureSettings -> "Power-Off Guard: Auto-Toggle (Banking Safe)"
                                     preflightStatus.isPowerMenuGuardEnabled -> "Power-Off Guard: Enabled (Manual)"
                                     else -> "Power-Off Guard (Optional)"
                                 }
@@ -452,7 +452,7 @@ fun SettingsSheet(
 
                         if (preflightStatus.isPowerMenuGuardEnabled && !preflightStatus.hasWriteSecureSettings) {
                             Text(
-                                text = "Manual Accessibility is active. Google Pay may block payments unless you switch to Auto-Toggle (ADB/Shizuku) or turn it off.",
+                                text = "Manual Accessibility is active. Banking and regulated apps may be blocked unless you switch to Auto-Toggle (ADB/Shizuku) or turn it off.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -653,7 +653,7 @@ private fun PowerOffGuardSetupDialog(
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Dismisses the power menu while an alarm is ringing. Sideloaded apps with Accessibility enabled during normal use will trigger Google Pay blocks.",
+                    text = "Dismisses the power menu while an alarm is ringing. Sideloaded apps with Accessibility enabled during normal use may trigger blocks in banking and regulated apps.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -669,7 +669,7 @@ private fun PowerOffGuardSetupDialog(
                 ) {
                     Text(
                         text = if (hasWriteSecureSettings) {
-                            "Auto-Toggle Active (GPay Safe)"
+                            "Auto-Toggle Active (Banking Safe)"
                         } else {
                             "Recommended: Auto-Toggle via ADB or Shizuku"
                         },
@@ -711,7 +711,7 @@ private fun PowerOffGuardSetupDialog(
                         when {
                             showManualSteps -> "Hide Manual Accessibility Setup"
                             isAccessibilityEnabled -> "Manage Manual Accessibility (Enabled)"
-                            else -> "Manual Accessibility Setup (No GPay)"
+                            else -> "Manual Accessibility Setup"
                         }
                     )
                 }
