@@ -1,96 +1,104 @@
 <div align="center">
-  <img src="docs/logo.png" width="120" alt="Falarmy App Icon" />
+  <img src="docs/logo.png" width="110" alt="Falarmy App Icon" />
   <h1>Falarmy</h1>
   <p>
-    Free and open-source Alarmy alternative with chained mission based alarms (Math, Step Counts, NFC)
+    <strong>Open-source mission-based alarm clock for Android.</strong><br />
+    An ad-free, subscription-free Alarmy alternative—force yourself awake with chained Math, Step Count, and NFC missions.
   </p>
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL-3.0-or-later" /></a>
     <img src="https://img.shields.io/badge/Android-15%2B%20(API%2035%2B)-3DDC84?logo=android&logoColor=white" alt="Android 15+ (API 35+)" />
-    <img src="https://img.shields.io/badge/Kotlin-2.1.20-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.1.20" />
-    <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-    <img src="https://img.shields.io/badge/Version-0.1.1-8AA381" alt="Version 0.1.1" />
     <img src="https://img.shields.io/badge/Offline-100%25%20%7C%20Zero%20Telemetry-244225" alt="100% Offline, Zero Telemetry" />
+    <a href="https://github.com/sanjaymaniam/falarmy/releases"><img src="https://img.shields.io/badge/Version-0.1.1-8AA381" alt="Version 0.1.1" /></a>
   </p>
 
   <p>
+    <a href="#why-falarmy">Why Falarmy</a> •
     <a href="#features">Features</a> •
-    <a href="#requirements--build">Build</a> •
+    <a href="#install--build">Install &amp; Build</a> •
     <a href="#permissions--sideloading-setup">Permissions</a> •
     <a href="#package-structure">Architecture</a> •
-    <a href="#audio-credits">Credits</a> •
     <a href="spec.md">Spec</a>
   </p>
 </div>
 
+## Why Falarmy?
+
+Most mission-based alarm apps lock essential wake-up tools behind subscriptions, ads, or trackers. Falarmy gives you the core anti-oversleep toolkit in a fast, private, offline Android app:
+
+- **Chained Missions to Dismiss:** Combine **Math** (Easy / Medium / Hard), **Step Count**, and **NFC** tag scanning in sequence—the alarm keeps ringing until every mission is completed.
+- **Anti-Oversleep Safeguards:** **Wake-Up Check** (`1m`–`15m` later) re-rings if you don't tap **I'm Awake** within 60 seconds, and **Power-Off Guard** blocks the system power menu while an alarm is ringing.
+- **Zero Subscriptions, Ads, or Tracking:** 100% offline with zero telemetry, zero Google Play Services, and no paywalled missions.
+- **Built for Reliability:** Exact alarm scheduling, Direct Boot support, true-black OLED UI, and one-tap **Test Alarm** / mission previews before bed.
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/alarm-list.png" width="190" alt="Alarm List" /><br />
+      <sub><b>Alarm List</b></sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/alarm-missions.jpg" width="190" alt="Chained Alarm Missions" /><br />
+      <sub><b>Chained Missions</b></sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/wake-up-check-notification.png" width="190" alt="Wake-Up Check Notification" /><br />
+      <sub><b>Wake-Up Check</b></sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/alarm-sound-picker.jpg" width="190" alt="Alarm Sound Picker" /><br />
+      <sub><b>Randomized Sounds</b></sub>
+    </td>
+  </tr>
+</table>
+
 ## Features
 
-### Mission-Based Alarms & Flexible Scheduling
-Manage repeating or one-time alarms on a true-black OLED screen, test alarms anytime, and fine-tune every detail—12h/24h time, weekday/weekend presets, **Skip next occurrence**, custom labels, volume, and gradual volume ramp.
+- **Missions & Anti-Oversleep**
+  - **Chained Missions:** Stack multiple **Math**, **Step Count**, and **NFC** missions on a single alarm
+  - **Live Mission Preview:** Test any mission directly from the editor before saving
+  - **Wake-Up Check:** Optional follow-up notification (`1m`–`15m`) that re-rings if not confirmed within 60 seconds
+  - **Power-Off Guard:** Optional Accessibility Service that dismisses the power menu while an alarm is actively ringing
+- **Alarms & Audio**
+  - **Flexible Scheduling:** Repeating or one-time alarms, 12h/24h support, weekday/weekend presets, custom labels, and **Skip next occurrence**
+  - **Audio Controls:** Custom volume, gradual volume ramp, and **Test Alarm** anytime
+  - **Custom & Randomized Sounds:** Bundled Creative Commons tracks, custom audio file import, and **Multi-select & Random** playback so you don't habituate to one tone
+- **One UI-Inspired Timer**
+  - **Quick Setup:** Scroll-wheel duration picker and one-tap preset circles (Coffee, Tea, Journal)
+  - **Active Timer Controls:** Circular progress ring, exact completion time, `+1:00` quick-add, tap-to-label, and multiple concurrent timers
+- **Design & Privacy**
+  - **Material 3 UI:** True-black OLED dark mode, Pixel haptics, and Jetpack Compose UI
+  - **Offline & Resilient:** Device Protected Storage (Direct Boot), JSON backup, zero network permissions/telemetry
 
+<details>
+<summary>More screenshots (Alarm Editor &amp; Timer)</summary>
+<br />
 <table>
   <tr>
     <td align="center">
-      <img src="docs/screenshots/alarm-list.png" width="240" alt="Alarm List" /><br />
-      <sub><b>Alarm List</b> — Chained mission summaries &amp; Test Alarm</sub>
+      <img src="docs/screenshots/edit-alarm.jpg" width="210" alt="Edit Alarm" /><br />
+      <sub><b>Edit Alarm</b> — Scheduling, skip next &amp; gradual ramp</sub>
     </td>
     <td align="center">
-      <img src="docs/screenshots/edit-alarm.jpg" width="240" alt="Edit Alarm" /><br />
-      <sub><b>Edit Alarm</b> — Scheduling, skip next, volume &amp; gradual ramp</sub>
+      <img src="docs/screenshots/timer-setup.png" width="210" alt="Timer Setup" /><br />
+      <sub><b>Timer Setup</b> — Scroll-wheel &amp; quick presets</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/timer-running.png" width="210" alt="Running Timer" /><br />
+      <sub><b>Active Timer</b> — Progress ring &amp; +1:00 quick-add</sub>
     </td>
   </tr>
 </table>
+</details>
 
-### Chained Missions & Wake-Up Check
-Ensure you are actually awake before an alarm can be dismissed. Chain multiple missions together (**Math** with Easy/Medium/Hard difficulty, **Step Count**, and **NFC** tag scanning), preview any mission before saving, and enable a **Wake-Up Check** (`1m`–`15m`) that sends a follow-up notification—if you don't tap **I'm Awake** within 60 seconds, the alarm rings again.
+## Install & Build
 
-<table>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/alarm-missions.jpg" width="240" alt="Chained Alarm Missions" /><br />
-      <sub><b>Chained Missions</b> — Combine Math, Steps &amp; NFC with live preview</sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/wake-up-check-notification.png" width="240" alt="Wake-Up Check Notification" /><br />
-      <sub><b>Wake-Up Check</b> — Confirm you're awake within 60s or re-ring</sub>
-    </td>
-  </tr>
-</table>
-
-### Custom & Randomized Alarm Sounds
-Pick from bundled Creative Commons tracks, import your own custom audio file, or turn on **Multi-select & Random** so Falarmy surprises you with a different track from your selection each morning.
-
-<table>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/alarm-sound-picker.jpg" width="240" alt="Alarm Sound Picker" /><br />
-      <sub><b>Alarm Sound Picker</b> — Multi-select &amp; random playback or custom audio</sub>
-    </td>
-  </tr>
-</table>
-
-### One UI-Inspired Timer
-Set durations quickly with a scroll-wheel picker and one-tap preset circles (such as Coffee, Tea, or Journal). Active timers display a crisp circular progress ring, exact completion time, `+1:00` quick-add, tap-to-label, and support for multiple concurrent timers.
-
-<table>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/timer-setup.png" width="240" alt="Timer Setup" /><br />
-      <sub><b>Timer Setup</b> — Scroll-wheel picker &amp; quick presets</sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/timer-running.png" width="240" alt="Running Timer" /><br />
-      <sub><b>Active Timer</b> — Progress ring, finish time &amp; +1:00 quick-add</sub>
-    </td>
-  </tr>
-</table>
-
-## Requirements & Build
+Download the latest APK from [GitHub Releases](https://github.com/sanjaymaniam/falarmy/releases), or build from source:
 
 - **Android SDK:** `compileSdk = 36`, `minSdk = 35`, `targetSdk = 36`
 - **JDK:** 17+
-- **Dependencies:** Zero Google Play Services, zero analytics/telemetry, zero ads
+- **Tech Stack:** Kotlin `2.1.20`, Jetpack Compose (Material 3), Room, DataStore
 
 ```bash
 # Run unit tests and build the debug APK
@@ -116,7 +124,9 @@ Power-Off Guard uses an Accessibility Service (`PowerMenuGuardService`) to dismi
 > Banking and regulated apps may block access or transactions whenever a **sideloaded** app has an Accessibility Service enabled during normal phone use.
 > To use Power-Off Guard **without** triggering blocks in banking or regulated apps, use **Option 1** or **Option 2** below to grant `WRITE_SECURE_SETTINGS`. Falarmy will then keep the Accessibility Service **disabled during normal use**, automatically enabling it only while an alarm is ringing and turning it back off as soon as the alarm stops.
 
-#### Option 1: Auto-Toggle via ADB (PC, Safe for Banking / Regulated Apps)
+<details>
+<summary>Option 1: Auto-Toggle via ADB (PC, Safe for Banking / Regulated Apps)</summary>
+
 With USB Debugging enabled and your phone connected to a computer:
 ```bash
 # Allow restricted settings (Android 13+ sideloaded APKs)
@@ -127,7 +137,11 @@ adb shell pm grant com.foss.clock android.permission.WRITE_SECURE_SETTINGS
 ```
 Once granted, Falarmy's Settings will show **`Power-Off Guard: Auto-Toggle (Banking Safe)`**. Make sure **Falarmy Power-Off Guard** is turned **off** in **Settings → Accessibility → Downloaded apps** during normal use (if you previously turned it on manually, turn it off and restart your phone to clear any app block).
 
-#### Option 2: Auto-Toggle On-Device via Shizuku or LADB (No PC Required, Safe for Banking / Regulated Apps)
+</details>
+
+<details>
+<summary>Option 2: Auto-Toggle On-Device via Shizuku or LADB (No PC Required, Safe for Banking / Regulated Apps)</summary>
+
 On Android 11+, you can grant the same permissions directly on your phone using **Wireless Debugging**:
 1. Install **[Shizuku](https://shizuku.rikka.app/)** (or **LADB**) and pair it with **Developer options → Wireless debugging** on your phone.
 2. Open a local shell (e.g., **Termux** or **aShell** authorized through Shizuku, or directly inside **LADB**) and run:
@@ -137,7 +151,11 @@ On Android 11+, you can grant the same permissions directly on your phone using 
    *(If Android 13+ restricted settings also need unlocking via shell, run `appops set com.foss.clock ACCESS_RESTRICTED_SETTINGS allow` as well.)*
 3. Confirm in Falarmy Settings that it shows **`Power-Off Guard: Auto-Toggle (Banking Safe)`**. You do not need to keep Shizuku running afterward—`WRITE_SECURE_SETTINGS` persists across reboots.
 
-#### Option 3: Manual Accessibility Toggle (If You Don't Use Blocking Banking / Regulated Apps)
+</details>
+
+<details>
+<summary>Option 3: Manual Accessibility Toggle (If You Don't Use Blocking Banking / Regulated Apps)</summary>
+
 Because Android 13+ restricts Accessibility Services for sideloaded APKs, **Falarmy Power-Off Guard** will initially appear greyed out with *"Controlled by restricted setting"*.
 
 Tap **Set up Power-Off Guard** in the app and follow the 3-step guide:
@@ -148,6 +166,8 @@ Tap **Set up Power-Off Guard** in the app and follow the 3-step guide:
 *(Samsung One UI users: if Accessibility remains blocked, check that **Auto Blocker** is turned off under **Settings → Security and privacy**.)*
 
 > If a banking or regulated app blocks access after enabling Option 3, go to **Settings → Accessibility → Downloaded apps**, turn **off** **Falarmy Power-Off Guard**, and **restart your phone**.
+
+</details>
 
 ## Package Structure
 
