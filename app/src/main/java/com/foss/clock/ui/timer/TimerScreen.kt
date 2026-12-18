@@ -36,17 +36,15 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.TimerPresetEntity
 import com.foss.clock.service.TimerForegroundService
-import com.foss.clock.ui.common.TwoDigitFieldLogic
+import com.foss.clock.ui.common.rememberTwoDigitFieldState
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -274,32 +272,17 @@ private fun TwoDigitPresetField(
     onAdvance: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var isFocused by remember { mutableStateOf(false) }
-    var replaceOnNextDigit by remember { mutableStateOf(false) }
-    var selection by remember { mutableStateOf(TextRange(value.length)) }
+    val fieldState = rememberTwoDigitFieldState(value)
 
     OutlinedTextField(
-        value = TextFieldValue(
-            text = value,
-            selection = TextRange(
-                selection.start.coerceIn(0, value.length),
-                selection.end.coerceIn(0, value.length)
-            )
-        ),
+        value = fieldState.textFieldValue,
         onValueChange = { newTfv ->
-            val result = TwoDigitFieldLogic.processEdit(
-                oldText = value,
-                newRaw = newTfv.text,
-                cursorPos = newTfv.selection.end,
-                replaceOnNextDigit = replaceOnNextDigit,
-                maxValue = maxValue
+            fieldState.onValueChange(
+                newTfv = newTfv,
+                maxValue = maxValue,
+                onCommit = onValueChange,
+                onAutoAdvance = onAdvance
             )
-            replaceOnNextDigit = result.replaceOnNextDigit
-            selection = TextRange(result.cursorOffset)
-            onValueChange(result.text)
-            if (result.shouldAutoAdvance) {
-                onAdvance()
-            }
         },
         label = { Text(label) },
         singleLine = true,
@@ -314,22 +297,13 @@ private fun TwoDigitPresetField(
         modifier = modifier
             .focusRequester(focusRequester)
             .onFocusChanged { focusState ->
-                if (focusState.isFocused && !isFocused) {
-                    isFocused = true
-                    replaceOnNextDigit = true
-                    selection = TextRange(0, value.length)
-                } else if (!focusState.isFocused && isFocused) {
-                    isFocused = false
-                    replaceOnNextDigit = false
-                    val formatted = TwoDigitFieldLogic.formatOnBlur(
-                        text = value,
-                        minValue = 0,
-                        maxValue = maxValue,
-                        fallbackValue = 0
-                    )
-                    selection = TextRange(formatted.length)
-                    onValueChange(formatted)
-                }
+                fieldState.onFocusChanged(
+                    focused = focusState.isFocused,
+                    minValue = 0,
+                    maxValue = maxValue,
+                    fallbackValue = 0,
+                    onCommit = onValueChange
+                )
             }
     )
 }

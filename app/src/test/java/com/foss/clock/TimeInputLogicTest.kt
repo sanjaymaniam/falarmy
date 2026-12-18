@@ -1,7 +1,10 @@
 package com.foss.clock
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import com.foss.clock.ui.common.MicrowaveTimeState
 import com.foss.clock.ui.common.TwoDigitFieldLogic
+import com.foss.clock.ui.common.TwoDigitFieldState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -124,6 +127,195 @@ class TimeInputLogicTest {
         assertEquals("01", TwoDigitFieldLogic.step("12", +1, 1, 12))
         assertEquals("12", TwoDigitFieldLogic.step("01", -1, 1, 12))
         assertEquals("59", TwoDigitFieldLogic.step("00", -1, 0, 59))
+    }
+
+    @Test
+    fun `selection-only change does not mutate value or clear replace mode`() {
+        val result = TwoDigitFieldLogic.processEdit(
+            oldText = "07",
+            newRaw = "07",
+            cursorPos = 2,
+            replaceOnNextDigit = true,
+            maxValue = 12,
+            oldSelectionLength = 2
+        )
+        assertEquals("07", result.text)
+        assertTrue(result.replaceOnNextDigit)
+        assertFalse(result.shouldAutoAdvance)
+    }
+
+    @Test
+    fun `typing same leading or trailing digit over full selection is not treated as backspace`() {
+        val leading = TwoDigitFieldLogic.processEdit(
+            oldText = "07",
+            newRaw = "0",
+            cursorPos = 1,
+            replaceOnNextDigit = true,
+            maxValue = 12,
+            oldSelectionLength = 2
+        )
+        assertEquals("0", leading.text)
+        assertFalse(leading.replaceOnNextDigit)
+        assertFalse(leading.shouldAutoAdvance)
+
+        val trailing = TwoDigitFieldLogic.processEdit(
+            oldText = "07",
+            newRaw = "7",
+            cursorPos = 1,
+            replaceOnNextDigit = true,
+            maxValue = 12,
+            oldSelectionLength = 2
+        )
+        assertEquals("7", trailing.text)
+        assertFalse(trailing.replaceOnNextDigit)
+        assertTrue(trailing.shouldAutoAdvance)
+
+        val backspaceAllSelected = TwoDigitFieldLogic.processEdit(
+            oldText = "07",
+            newRaw = "",
+            cursorPos = 0,
+            replaceOnNextDigit = true,
+            maxValue = 12,
+            oldSelectionLength = 2
+        )
+        assertEquals("", backspaceAllSelected.text)
+        assertFalse(backspaceAllSelected.replaceOnNextDigit)
+    }
+
+    @Test
+    fun `non-digit separator ignored when replaceOnNextDigit is true and advances after user digit`() {
+        // '.' while freshly focused and all-selected (e.g., typing 6.30 after 6 auto-advances)
+        val ignoredSelected = TwoDigitFieldLogic.processEdit(
+            oldText = "00",
+            newRaw = ".",
+            cursorPos = 1,
+            replaceOnNextDigit = true,
+            maxValue = 59,
+            oldSelectionLength = 2
+        )
+        assertEquals("00", ignoredSelected.text)
+        assertTrue(ignoredSelected.replaceOnNextDigit)
+        assertFalse(ignoredSelected.shouldAutoAdvance)
+
+        // '.' appended while freshly focused with collapsed cursor
+        val ignoredCollapsed = TwoDigitFieldLogic.processEdit(
+            oldText = "00",
+            newRaw = "00.",
+            cursorPos = 3,
+            replaceOnNextDigit = true,
+            maxValue = 59,
+            oldSelectionLength = 0
+        )
+        assertEquals("00", ignoredCollapsed.text)
+        assertTrue(ignoredCollapsed.replaceOnNextDigit)
+        assertFalse(ignoredCollapsed.shouldAutoAdvance)
+
+        // '.' after typing '1' in hour advances to minute (e.g., 1.30)
+        val advanceOnDot = TwoDigitFieldLogic.processEdit(
+            oldText = "1",
+            newRaw = "1.",
+            cursorPos = 2,
+            replaceOnNextDigit = false,
+            maxValue = 12
+        )
+        assertEquals("1", advanceOnDot.text)
+        assertFalse(advanceOnDot.replaceOnNextDigit)
+        assertTrue(advanceOnDot.shouldAutoAdvance)
+    }
+
+    @Test
+    fun `deleting a digit never triggers auto-advance`() {
+        val result = TwoDigitFieldLogic.processEdit(
+            oldText = "65",
+            newRaw = "6",
+            cursorPos = 1,
+            replaceOnNextDigit = false,
+            maxValue = 59
+        )
+        assertEquals("6", result.text)
+        assertFalse(result.shouldAutoAdvance)
+    }
+
+    @Test
+    fun `typing 6 3 0 and 6 dot 3 0 with synchronous auto-advance blur yields 06 30`() {
+        var committedHour = "07"
+        var committedMinute = "00"
+        val hourState = TwoDigitFieldState(committedHour)
+        val minuteState = TwoDigitFieldState(committedMinute)
+
+        fun blurHour() = hourState.onFocusChanged(false, 1, 12, 12) { committedHour = it }
+        fun focusHour() = hourState.onFocusChanged(true, 1, 12, 12) { committedHour = it }
+        fun blurMinute() = minuteState.onFocusChanged(false, 0, 59, 0) { committedMinute = it }
+        fun focusMinute() = minuteState.onFocusChanged(true, 0, 59, 0) { committedMinute = it }
+
+        // Focus hour; simulate tap collapsing selection to end before typing
+        focusHour()
+        hourState.onValueChange(TextFieldValue("07", TextRange(2)), 12, { committedHour = it }) {
+            blurHour(); focusMinute()
+        }
+        assertEquals("07", committedHour)
+
+        // Type '6' -> synchronously blurs hour to "06" and focuses minute with selection 0..2
+        hourState.onValueChange(TextFieldValue("076", TextRange(3)), 12, { committedHour = it }) {
+            blurHour(); focusMinute()
+        }
+        assertEquals("06", committedHour)
+        assertTrue(minuteState.isFocused)
+        assertEquals(TextRange(0, 2), minuteState.textFieldValue.selection)
+
+        // Optional '.' pressed while minute is freshly selected -> ignored, keeps replace mode
+        minuteState.onValueChange(TextFieldValue(".", TextRange(1)), 59, { committedMinute = it }) {
+            blurMinute()
+        }
+        assertEquals("00", minuteState.textFieldValue.text)
+        assertEquals(TextRange(0, 2), minuteState.textFieldValue.selection)
+
+        // Type '3' -> replaces "00" with "3", does not advance
+        minuteState.onValueChange(TextFieldValue("3", TextRange(1)), 59, { committedMinute = it }) {
+            blurMinute()
+        }
+        assertEquals("3", committedMinute)
+        assertTrue(minuteState.isFocused)
+
+        // Type '0' -> becomes "30", synchronously blurs minute and stays "30" (NOT "03"!)
+        minuteState.onValueChange(TextFieldValue("30", TextRange(2)), 59, { committedMinute = it }) {
+            blurMinute()
+        }
+        assertEquals("30", committedMinute)
+        assertEquals("30", minuteState.textFieldValue.text)
+        assertFalse(minuteState.isFocused)
+    }
+
+    @Test
+    fun `typing 30 into minute already holding 30 with full selection keeps 30`() {
+        var committedMinute = "30"
+        val minuteState = TwoDigitFieldState(committedMinute)
+        fun blurMinute() = minuteState.onFocusChanged(false, 0, 59, 0) { committedMinute = it }
+
+        minuteState.onFocusChanged(true, 0, 59, 0) { committedMinute = it }
+        assertEquals(TextRange(0, 2), minuteState.textFieldValue.selection)
+
+        // Type '3' over selected "30" -> must NOT be misclassified as backspace
+        minuteState.onValueChange(TextFieldValue("3", TextRange(1)), 59, { committedMinute = it }) {
+            blurMinute()
+        }
+        assertEquals("3", committedMinute)
+
+        // Type '0' -> "30"
+        minuteState.onValueChange(TextFieldValue("30", TextRange(2)), 59, { committedMinute = it }) {
+            blurMinute()
+        }
+        assertEquals("30", committedMinute)
+    }
+
+    @Test
+    fun `external value updates sync while preserving unaffected state`() {
+        val state = TwoDigitFieldState("07")
+        state.syncExternalValue("07")
+        assertEquals("07", state.textFieldValue.text)
+
+        state.syncExternalValue("08")
+        assertEquals("08", state.textFieldValue.text)
     }
 
     @Test

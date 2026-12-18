@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,12 +74,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,6 +94,7 @@ import com.foss.clock.domain.mission.Difficulty
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.MissionRunner
 import com.foss.clock.ui.common.TwoDigitFieldLogic
+import com.foss.clock.ui.common.rememberTwoDigitFieldState
 import com.foss.clock.ui.ringing.MathMissionScreen
 import com.foss.clock.ui.ringing.NfcMissionScreen
 import com.foss.clock.ui.ringing.StepMissionScreen
@@ -1085,10 +1085,9 @@ private fun TimeDigitTile(
     onImeAction: () -> Unit,
     onStep: (Int) -> Unit
 ) {
-    var isFocused by remember { mutableStateOf(false) }
-    var replaceOnNextDigit by remember { mutableStateOf(false) }
-    var selection by remember { mutableStateOf(TextRange(value.length)) }
-    val borderColor = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+    val fieldState = rememberTwoDigitFieldState(value)
+    val tileInteractionSource = remember { MutableInteractionSource() }
+    val borderColor = if (fieldState.isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1110,31 +1109,22 @@ private fun TimeDigitTile(
                 .size(width = 102.dp, height = 84.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .border(width = 2.dp, color = borderColor, shape = RoundedCornerShape(20.dp)),
+                .border(width = 2.dp, color = borderColor, shape = RoundedCornerShape(20.dp))
+                .clickable(
+                    interactionSource = tileInteractionSource,
+                    indication = null
+                ) { focusRequester.requestFocus() },
             contentAlignment = Alignment.Center
         ) {
             BasicTextField(
-                value = TextFieldValue(
-                    text = value,
-                    selection = TextRange(
-                        selection.start.coerceIn(0, value.length),
-                        selection.end.coerceIn(0, value.length)
-                    )
-                ),
+                value = fieldState.textFieldValue,
                 onValueChange = { newTfv ->
-                    val result = TwoDigitFieldLogic.processEdit(
-                        oldText = value,
-                        newRaw = newTfv.text,
-                        cursorPos = newTfv.selection.end,
-                        replaceOnNextDigit = replaceOnNextDigit,
-                        maxValue = maxValue
+                    fieldState.onValueChange(
+                        newTfv = newTfv,
+                        maxValue = maxValue,
+                        onCommit = onValueChange,
+                        onAutoAdvance = onAutoAdvance
                     )
-                    replaceOnNextDigit = result.replaceOnNextDigit
-                    selection = TextRange(result.cursorOffset)
-                    onValueChange(result.text)
-                    if (result.shouldAutoAdvance) {
-                        onAutoAdvance()
-                    }
                 },
                 singleLine = true,
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -1157,26 +1147,17 @@ private fun TimeDigitTile(
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
                     .onFocusChanged { focusState ->
-                        if (focusState.isFocused && !isFocused) {
-                            isFocused = true
-                            replaceOnNextDigit = true
-                            selection = TextRange(0, value.length)
-                        } else if (!focusState.isFocused && isFocused) {
-                            isFocused = false
-                            replaceOnNextDigit = false
-                            val formatted = TwoDigitFieldLogic.formatOnBlur(
-                                text = value,
-                                minValue = minValue,
-                                maxValue = maxValue,
-                                fallbackValue = fallbackValue
-                            )
-                            selection = TextRange(formatted.length)
-                            onValueChange(formatted)
-                        }
+                        fieldState.onFocusChanged(
+                            focused = focusState.isFocused,
+                            minValue = minValue,
+                            maxValue = maxValue,
+                            fallbackValue = fallbackValue,
+                            onCommit = onValueChange
+                        )
                     },
                 decorationBox = { innerTextField ->
                     Box(contentAlignment = Alignment.Center) {
-                        if (value.isEmpty()) {
+                        if (fieldState.textFieldValue.text.isEmpty()) {
                             Text(
                                 text = hint,
                                 style = TextStyle(

@@ -22,23 +22,66 @@ object TwoDigitFieldLogic {
      * @param cursorPos Current cursor end index in [newRaw] (or -1 if unknown).
      * @param replaceOnNextDigit True if this is the first edit after gaining focus.
      * @param maxValue Inclusive upper bound for the field (e.g. 23, 12, 59, 99).
+     * @param oldSelectionLength Number of selected characters in [oldText] before this edit.
      */
     fun processEdit(
         oldText: String,
         newRaw: String,
         cursorPos: Int,
         replaceOnNextDigit: Boolean,
-        maxValue: Int
+        maxValue: Int,
+        oldSelectionLength: Int = 0
     ): EditResult {
-        val newDigits = newRaw.filter(Char::isDigit)
         val oldDigits = oldText.filter(Char::isDigit)
+        val newDigits = newRaw.filter(Char::isDigit)
+
+        // Selection/composition-only change (no text changed).
+        if (newRaw == oldText) {
+            return EditResult(
+                text = oldDigits,
+                cursorOffset = cursorPos.coerceIn(0, oldDigits.length),
+                replaceOnNextDigit = replaceOnNextDigit,
+                shouldAutoAdvance = false
+            )
+        }
+
+        // Non-digit-only input (e.g., pressing '.' while the entire field is selected).
+        if (newRaw.isNotEmpty() && newDigits.isEmpty()) {
+            return EditResult(
+                text = oldDigits,
+                cursorOffset = oldDigits.length,
+                replaceOnNextDigit = replaceOnNextDigit,
+                shouldAutoAdvance = false
+            )
+        }
+
+        // Only non-digit characters were added or removed (e.g., '.', ':', ',', '-', ' ').
+        if (newDigits == oldDigits) {
+            val separatorAdded = newRaw.length > oldText.length &&
+                (newRaw.contains('.') || newRaw.contains(':'))
+            val shouldAdvanceOnSeparator = separatorAdded &&
+                !replaceOnNextDigit &&
+                oldDigits.isNotEmpty()
+            return EditResult(
+                text = oldDigits,
+                cursorOffset = oldDigits.length,
+                replaceOnNextDigit = replaceOnNextDigit,
+                shouldAutoAdvance = shouldAdvanceOnSeparator
+            )
+        }
 
         if (replaceOnNextDigit) {
-            val isBackspace = newDigits.isEmpty() || (
-                oldDigits.isNotEmpty() &&
-                    newDigits.length == oldDigits.length - 1 &&
-                    (newDigits == oldDigits.dropLast(1) || newDigits == oldDigits.drop(1))
-                )
+            val hadFullSelection = oldDigits.isNotEmpty() && oldSelectionLength >= oldDigits.length
+            val isBackspace = if (hadFullSelection) {
+                newDigits.isEmpty()
+            } else {
+                val expectedAfterDelete = (oldDigits.length - oldSelectionLength.coerceAtLeast(1)).coerceAtLeast(0)
+                newDigits.isEmpty() || (
+                    oldDigits.isNotEmpty() &&
+                        newDigits.length == expectedAfterDelete &&
+                        (oldSelectionLength > 0 || newDigits == oldDigits.dropLast(1) || newDigits == oldDigits.drop(1))
+                    )
+            }
             if (isBackspace) {
                 return EditResult(
                     text = "",
@@ -47,17 +90,25 @@ object TwoDigitFieldLogic {
                     shouldAutoAdvance = false
                 )
             }
-            val typedChar = extractInsertedDigit(oldDigits, newDigits, newRaw, cursorPos)
-            val single = typedChar.toString()
-            val num = typedChar.digitToInt()
+
+            val insertedDigits = when {
+                hadFullSelection -> newDigits
+                newDigits.length == 1 -> newDigits
+                else -> extractInsertedDigits(oldDigits, newDigits, newRaw, cursorPos)
+            }
+            val limited = insertedDigits.take(2)
+            val clampedText = clampTwoDigits(limited, maxValue)
+            val shouldAdvance = clampedText.length == 2 ||
+                (clampedText.length == 1 && (clampedText.toIntOrNull() ?: 0) > maxValue / 10)
             return EditResult(
-                text = single,
-                cursorOffset = 1,
+                text = clampedText,
+                cursorOffset = clampedText.length,
                 replaceOnNextDigit = false,
-                shouldAutoAdvance = num > maxValue / 10
+                shouldAutoAdvance = shouldAdvance
             )
         }
 
+        val isDeletion = newDigits.length < oldDigits.length
         val limited = newDigits.take(2)
         if (limited.isEmpty()) {
             return EditResult(
@@ -68,15 +119,11 @@ object TwoDigitFieldLogic {
             )
         }
 
-        val parsed = limited.toIntOrNull() ?: 0
-        val clampedText = if (limited.length == 2 && parsed > maxValue) {
-            maxValue.toString().padStart(2, '0')
-        } else {
-            limited
-        }
-
-        val shouldAdvance = clampedText.length == 2 ||
-            (clampedText.length == 1 && (clampedText.toIntOrNull() ?: 0) > maxValue / 10)
+        val clampedText = clampTwoDigits(limited, maxValue)
+        val shouldAdvance = !isDeletion && (
+            clampedText.length == 2 ||
+                (clampedText.length == 1 && (clampedText.toIntOrNull() ?: 0) > maxValue / 10)
+            )
 
         return EditResult(
             text = clampedText,
@@ -86,24 +133,41 @@ object TwoDigitFieldLogic {
         )
     }
 
-    private fun extractInsertedDigit(
+    private fun clampTwoDigits(limited: String, maxValue: Int): String {
+        val parsed = limited.toIntOrNull() ?: 0
+        return if (limited.length == 2 && parsed > maxValue) {
+            maxValue.toString().padStart(2, '0')
+        } else {
+            limited
+        }
+    }
+
+    private fun extractInsertedDigits(
         oldDigits: String,
         newDigits: String,
         newRaw: String,
         cursorPos: Int
-    ): Char {
-        if (newDigits.length == 1) return newDigits[0]
+    ): String {
+        var prefix = 0
+        val minLen = minOf(oldDigits.length, newDigits.length)
+        while (prefix < minLen && oldDigits[prefix] == newDigits[prefix]) {
+            prefix++
+        }
+        var suffix = 0
+        while (
+            suffix < minLen - prefix &&
+            oldDigits[oldDigits.length - 1 - suffix] == newDigits[newDigits.length - 1 - suffix]
+        ) {
+            suffix++
+        }
+        val diff = newDigits.substring(prefix, newDigits.length - suffix)
+        if (diff.isNotEmpty()) return diff
+
         if (cursorPos in 1..newRaw.length) {
             val atCursor = newRaw[cursorPos - 1]
-            if (atCursor.isDigit()) return atCursor
+            if (atCursor.isDigit()) return atCursor.toString()
         }
-        // Fallback: find first index where newDigits differs from oldDigits
-        for (i in newDigits.indices) {
-            if (i >= oldDigits.length || newDigits[i] != oldDigits[i]) {
-                return newDigits[i]
-            }
-        }
-        return newDigits.last()
+        return newDigits.takeLast(1)
     }
 
     /**
