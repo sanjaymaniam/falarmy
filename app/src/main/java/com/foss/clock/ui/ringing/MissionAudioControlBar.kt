@@ -1,0 +1,266 @@
+package com.foss.clock.ui.ringing
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeDown
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.foss.clock.domain.alarm.MissionAudioMode
+import com.foss.clock.domain.alarm.MissionAudioState
+import com.foss.clock.ui.theme.DestructiveRed
+
+/**
+ * Compact pill button in the mission header for the optional 10-second focus mute.
+ * Displays remaining mute countdown, cooldown timer, or remaining uses (dot indicators).
+ */
+@Composable
+fun MissionMutePill(
+    state: MissionAudioState,
+    onToggleMute: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (!state.muteButtonEnabled) return
+
+    val clickable = state.isMuted || state.canMute
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            state.isMuted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+            state.canMute -> MaterialTheme.colorScheme.surfaceContainerHigh
+            else -> MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = tween(180),
+        label = "mute_pill_bg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            state.isMuted -> MaterialTheme.colorScheme.primary
+            state.canMute -> MaterialTheme.colorScheme.outlineVariant
+            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+        },
+        animationSpec = tween(180),
+        label = "mute_pill_border"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = when {
+            state.isMuted -> MaterialTheme.colorScheme.primary
+            state.canMute -> MaterialTheme.colorScheme.onSurface
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(180),
+        label = "mute_pill_content"
+    )
+
+    val label = when {
+        state.isMuted -> "Muted ${state.muteRemainingSeconds}s"
+        state.cooldownRemainingMs > 0L -> "Wait ${state.cooldownRemainingSeconds}s"
+        state.mutesRemaining <= 0 -> "0 mutes left"
+        else -> "Mute 10s"
+    }
+
+    val icon = when {
+        state.isMuted || state.canMute -> Icons.AutoMirrored.Outlined.VolumeOff
+        else -> Icons.AutoMirrored.Outlined.VolumeUp
+    }
+
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(containerColor)
+            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+            .alpha(if (clickable) 1f else 0.7f)
+            .clickable(
+                enabled = clickable,
+                role = Role.Button,
+                onClick = onToggleMute
+            )
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = contentColor,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFeatureSettings = "tnum"
+            ),
+            fontWeight = FontWeight.SemiBold,
+            color = contentColor
+        )
+        if (!state.isMuted && state.cooldownRemainingMs <= 0L && state.maxMutes > 0 && state.mutesRemaining > 0) {
+            Spacer(modifier = Modifier.width(2.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(state.maxMutes) { index ->
+                    val available = index < state.mutesRemaining
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (available) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                }
+                            )
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Slim status banner showing live audio state during a mission:
+ * - Countdown progress bar during a 10-second mute
+ * - Calm lowered-volume indicator while actively solving
+ * - Full-volume warning when idle escalation triggers
+ */
+@Composable
+fun MissionAudioStatusBanner(
+    state: MissionAudioState,
+    modifier: Modifier = Modifier
+) {
+    val showBanner = state.isMuted || state.lowerVolumeEnabled
+    if (!showBanner) return
+
+    val isEscalated = !state.isMuted &&
+        (state.mode == MissionAudioMode.ESCALATING || state.escalatedFromIdle)
+
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            state.isMuted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+            isEscalated -> DestructiveRed.copy(alpha = 0.14f)
+            else -> MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = tween(200),
+        label = "audio_banner_bg"
+    )
+    val accentColor by animateColorAsState(
+        targetValue = when {
+            state.isMuted -> MaterialTheme.colorScheme.primary
+            isEscalated -> DestructiveRed
+            else -> MaterialTheme.colorScheme.primary
+        },
+        animationSpec = tween(200),
+        label = "audio_banner_accent"
+    )
+    val textColor by animateColorAsState(
+        targetValue = when {
+            state.isMuted -> MaterialTheme.colorScheme.onSurface
+            isEscalated -> DestructiveRed
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(200),
+        label = "audio_banner_text"
+    )
+
+    val muteProgress by animateFloatAsState(
+        targetValue = state.muteProgress,
+        animationSpec = tween(100),
+        label = "mute_progress"
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(containerColor)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = when {
+                        state.isMuted -> Icons.AutoMirrored.Outlined.VolumeOff
+                        isEscalated -> Icons.AutoMirrored.Outlined.VolumeUp
+                        else -> Icons.AutoMirrored.Outlined.VolumeDown
+                    },
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = when {
+                        state.isMuted -> "Muted to help you focus"
+                        isEscalated -> "Full volume - interact to lower"
+                        else -> "Volume lowered while solving"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = textColor
+                )
+            }
+
+            if (state.isMuted) {
+                Text(
+                    text = "${state.muteRemainingSeconds}s",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                    color = accentColor
+                )
+            }
+        }
+
+        if (state.isMuted) {
+            LinearProgressIndicator(
+                progress = { muteProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                strokeCap = StrokeCap.Round
+            )
+        }
+    }
+}

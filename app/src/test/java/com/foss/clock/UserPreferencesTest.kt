@@ -59,6 +59,14 @@ class UserPreferencesTest {
         prefs.setForceSpeakerForAlarms(false)
         assertFalse(prefs.getForceSpeakerForAlarmsOnce())
 
+        assertTrue(prefs.getLowerVolumeDuringMissionOnce())
+        prefs.setLowerVolumeDuringMission(false)
+        assertFalse(prefs.getLowerVolumeDuringMissionOnce())
+
+        assertTrue(prefs.getMissionMuteButtonEnabledOnce())
+        prefs.setMissionMuteButtonEnabled(false)
+        assertFalse(prefs.getMissionMuteButtonEnabledOnce())
+
         prefs.setShowMiniTimer(false)
         assertFalse(prefs.showMiniTimer.first())
 

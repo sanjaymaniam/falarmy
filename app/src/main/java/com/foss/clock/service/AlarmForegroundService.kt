@@ -18,6 +18,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.VibratorManager
@@ -27,6 +28,8 @@ import com.foss.clock.R
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
 import com.foss.clock.domain.alarm.BundledAlarmSounds
+import com.foss.clock.domain.alarm.MissionAudioController
+import com.foss.clock.domain.alarm.MissionAudioState
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.MissionRunner
 import com.foss.clock.ui.ringing.AlarmActivity
@@ -51,7 +54,8 @@ data class RingingState(
     val alarm: AlarmEntity? = null,
     val missions: List<MissionConfig> = emptyList(),
     val activeMissionIndex: Int = 0,
-    val snoozeCount: Int = 0
+    val snoozeCount: Int = 0,
+    val missionAudio: MissionAudioState = MissionAudioState()
 )
 
 /**
@@ -64,10 +68,14 @@ class AlarmForegroundService : Service() {
 
     private var mediaPlayer: MediaPlayer? = null
     private val audioFocusController by lazy { AlarmAudioFocusController(this) }
+    private val missionAudioController = MissionAudioController()
     private var rampJob: Job? = null
+    private var missionAudioTickerJob: Job? = null
     private var ttsJob: Job? = null
     private var tts: TextToSpeech? = null
     private var ttsReady: Boolean = false
+    private var isTtsSpeaking: Boolean = false
+    private var isVibrationPausedForMute: Boolean = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var screenReceiverRegistered: Boolean = false
 
@@ -100,6 +108,8 @@ class AlarmForegroundService : Service() {
             ACTION_DISMISS_ALARM -> dismissAlarm()
             ACTION_SNOOZE_ALARM -> snoozeAlarm()
             ACTION_ADVANCE_MISSION -> advanceMission()
+            ACTION_MISSION_INTERACTION -> handleMissionInteraction()
+            ACTION_TOGGLE_MISSION_MUTE -> handleToggleMissionMute()
             ACTION_BRING_TO_FRONT -> {
                 val alarmId = _ringingState.value.alarm?.id
                 if (alarmId != null && _ringingState.value.isRinging) {
@@ -165,13 +175,27 @@ class AlarmForegroundService : Service() {
                 )
             )
 
+            val lowerVolumeDuringMission = container.userPreferences.getLowerVolumeDuringMissionOnce()
+            val muteButtonEnabled = container.userPreferences.getMissionMuteButtonEnabledOnce()
+            missionAudioController.reset()
+            missionAudioController.configure(
+                lowerVolumeEnabled = lowerVolumeDuringMission,
+                muteButtonEnabled = muteButtonEnabled
+            )
+            isVibrationPausedForMute = false
+            isTtsSpeaking = false
+
             val missions = MissionRunner.parseMissions(alarm.missionsJson)
+            if (existingMissionIndex > 0 && missions.isNotEmpty()) {
+                missionAudioController.onMissionInteraction(SystemClock.elapsedRealtime())
+            }
             _ringingState.value = RingingState(
                 isRinging = true,
                 alarm = alarm,
                 missions = missions,
                 activeMissionIndex = existingMissionIndex.coerceIn(0, missions.size),
-                snoozeCount = snoozeCount
+                snoozeCount = snoozeCount,
+                missionAudio = missionAudioController.state
             )
             PowerMenuGuardController.enableForRinging(this@AlarmForegroundService)
 
@@ -180,6 +204,7 @@ class AlarmForegroundService : Service() {
             val use24Hour = container.userPreferences.use24HourFormat.first()
             overrideSystemVolume(alarm.volumePercent)
             startAudio(alarm, forceSpeaker)
+            startMissionAudioTicker()
             if (alarm.vibrate) {
                 startVibration()
             }
@@ -243,7 +268,12 @@ class AlarmForegroundService : Service() {
                 stopAlarmAndSelf()
             } else {
                 container.userPreferences.setActiveMissionIndex(nextIndex)
-                _ringingState.value = state.copy(activeMissionIndex = nextIndex)
+                val updatedAudio = missionAudioController.onMissionInteraction(SystemClock.elapsedRealtime())
+                _ringingState.value = state.copy(
+                    activeMissionIndex = nextIndex,
+                    missionAudio = updatedAudio
+                )
+                applyMissionAudioEffects(updatedAudio)
             }
         }
     }
@@ -292,9 +322,9 @@ class AlarmForegroundService : Service() {
             player.prepare()
             val rampSeconds = alarm.gradualRampSeconds.coerceIn(0, 300)
             currentPlayerVolume = if (rampSeconds > 0) 0.02f else 1.0f
-            player.setVolume(currentPlayerVolume, currentPlayerVolume)
-            player.start()
             mediaPlayer = player
+            applyEffectiveVolume()
+            player.start()
 
             if (rampSeconds > 0) {
                 startVolumeRamp(rampSeconds)
@@ -317,7 +347,7 @@ class AlarmForegroundService : Service() {
                 val progress = (elapsed.toFloat() / totalMillis.toFloat()).coerceIn(0f, 1f)
                 // Quadratic curve feels natural on linear hardware volume
                 currentPlayerVolume = 0.02f + 0.98f * (progress * progress)
-                mediaPlayer?.setVolume(currentPlayerVolume, currentPlayerVolume)
+                applyEffectiveVolume()
                 if (progress >= 1f) break
                 delay(100L)
             }
@@ -330,9 +360,85 @@ class AlarmForegroundService : Service() {
             .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
     }
 
+    private fun handleMissionInteraction() {
+        val state = _ringingState.value
+        if (!state.isRinging) return
+        val updated = missionAudioController.onMissionInteraction(SystemClock.elapsedRealtime())
+        _ringingState.value = state.copy(missionAudio = updated)
+        applyMissionAudioEffects(updated)
+    }
+
+    private fun handleToggleMissionMute() {
+        val state = _ringingState.value
+        if (!state.isRinging) return
+        val updated = missionAudioController.toggleMute(SystemClock.elapsedRealtime())
+        _ringingState.value = state.copy(missionAudio = updated)
+        applyMissionAudioEffects(updated)
+    }
+
+    private fun startMissionAudioTicker() {
+        missionAudioTickerJob?.cancel()
+        missionAudioTickerJob = serviceScope.launch {
+            while (isActive) {
+                delay(100L)
+                val state = _ringingState.value
+                if (!state.isRinging) break
+                val previous = state.missionAudio
+                val updated = missionAudioController.tick(SystemClock.elapsedRealtime())
+                if (updated != previous) {
+                    _ringingState.value = state.copy(missionAudio = updated)
+                    applyMissionAudioEffects(updated)
+                }
+            }
+        }
+    }
+
+    private fun applyMissionAudioEffects(missionState: MissionAudioState) {
+        if (missionState.isMuted) {
+            if (!isVibrationPausedForMute && _ringingState.value.alarm?.vibrate == true) {
+                stopVibration()
+                isVibrationPausedForMute = true
+            }
+            if (isTtsSpeaking) {
+                runCatching { tts?.stop() }
+                isTtsSpeaking = false
+            }
+        } else if (isVibrationPausedForMute) {
+            isVibrationPausedForMute = false
+            if (_ringingState.value.alarm?.vibrate == true && _ringingState.value.isRinging) {
+                startVibration()
+            }
+        }
+        applyEffectiveVolume()
+    }
+
+    private fun applyEffectiveVolume() {
+        val player = mediaPlayer ?: return
+        val missionState = missionAudioController.state
+        val effective = if (missionState.isMuted) {
+            0f
+        } else {
+            val base = currentPlayerVolume.coerceIn(0f, 1f)
+            val minAudible = if (base > 0f) 0.02f.coerceAtMost(base) else 0f
+            val missionAdjusted = (base * missionState.volumeMultiplier).coerceAtLeast(minAudible)
+            if (isTtsSpeaking) {
+                val ttsDucked = (base * 0.15f).coerceAtMost(0.15f)
+                missionAdjusted.coerceAtMost(ttsDucked)
+            } else {
+                missionAdjusted
+            }
+        }
+        runCatching { player.setVolume(effective, effective) }
+    }
+
     private fun stopAudio() {
         rampJob?.cancel()
         rampJob = null
+        missionAudioTickerJob?.cancel()
+        missionAudioTickerJob = null
+        missionAudioController.reset()
+        isVibrationPausedForMute = false
+        isTtsSpeaking = false
         stopSpokenTimeAnnouncer()
         mediaPlayer?.let { player ->
             runCatching {
@@ -358,17 +464,19 @@ class AlarmForegroundService : Service() {
                 tts?.setAudioAttributes(speechAttrs)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
-                        val duckedVol = (currentPlayerVolume * 0.15f).coerceAtMost(0.15f)
-                        mediaPlayer?.setVolume(duckedVol, duckedVol)
+                        isTtsSpeaking = true
+                        applyEffectiveVolume()
                     }
 
                     override fun onDone(utteranceId: String?) {
-                        mediaPlayer?.setVolume(currentPlayerVolume, currentPlayerVolume)
+                        isTtsSpeaking = false
+                        applyEffectiveVolume()
                     }
 
                     @Deprecated("Deprecated in Java")
                     override fun onError(utteranceId: String?) {
-                        mediaPlayer?.setVolume(currentPlayerVolume, currentPlayerVolume)
+                        isTtsSpeaking = false
+                        applyEffectiveVolume()
                     }
                 })
                 ttsReady = true
@@ -380,7 +488,7 @@ class AlarmForegroundService : Service() {
             // Brief initial delay so TTS engine finishes binding and ringtone establishes
             delay(3_000L)
             while (isActive) {
-                if (ttsReady) {
+                if (ttsReady && !missionAudioController.state.isMuted) {
                     val phrase = buildTimePhrase(LocalTime.now(), use24Hour)
                     tts?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "falarmy_time_${System.currentTimeMillis()}")
                 }
@@ -561,6 +669,8 @@ class AlarmForegroundService : Service() {
         const val ACTION_DISMISS_ALARM = "com.foss.clock.ACTION_DISMISS_ALARM"
         const val ACTION_SNOOZE_ALARM = "com.foss.clock.ACTION_SNOOZE_ALARM"
         const val ACTION_ADVANCE_MISSION = "com.foss.clock.ACTION_ADVANCE_MISSION"
+        const val ACTION_MISSION_INTERACTION = "com.foss.clock.ACTION_MISSION_INTERACTION"
+        const val ACTION_TOGGLE_MISSION_MUTE = "com.foss.clock.ACTION_TOGGLE_MISSION_MUTE"
         const val ACTION_BRING_TO_FRONT = "com.foss.clock.ACTION_BRING_TO_FRONT"
 
         private val _ringingState = MutableStateFlow(RingingState())

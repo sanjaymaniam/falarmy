@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
+import com.foss.clock.domain.alarm.MissionAudioMode
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.timer.TimerEngine
 import com.foss.clock.service.AlarmForegroundService
@@ -133,6 +135,7 @@ class AlarmActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     if (ringingState.isRinging) {
+                        var lastInteractionSentAt by remember { mutableLongStateOf(0L) }
                         AlarmRingingRoot(
                             state = ringingState,
                             use24Hour = use24Hour,
@@ -151,7 +154,26 @@ class AlarmActivity : ComponentActivity() {
                                     AlarmForegroundService.ACTION_DISMISS_ALARM
                                 )
                             },
-                            onInteraction = {},
+                            onInteraction = {
+                                val now = SystemClock.elapsedRealtime()
+                                val audio = ringingState.missionAudio
+                                val mustSendImmediately = !audio.inMission ||
+                                    audio.mode != MissionAudioMode.FOCUS_DUCKED
+                                if (mustSendImmediately || now - lastInteractionSentAt >= 400L) {
+                                    lastInteractionSentAt = now
+                                    AlarmForegroundService.sendAction(
+                                        this@AlarmActivity,
+                                        AlarmForegroundService.ACTION_MISSION_INTERACTION
+                                    )
+                                }
+                            },
+                            onToggleMute = {
+                                haptics.buttonClick()
+                                AlarmForegroundService.sendAction(
+                                    this@AlarmActivity,
+                                    AlarmForegroundService.ACTION_TOGGLE_MISSION_MUTE
+                                )
+                            },
                             onMissionComplete = {
                                 AlarmForegroundService.sendAction(
                                     this@AlarmActivity,
@@ -336,6 +358,7 @@ private fun AlarmRingingRoot(
     onSnooze: () -> Unit,
     onDismiss: () -> Unit,
     onInteraction: () -> Unit,
+    onToggleMute: () -> Unit,
     onMissionComplete: () -> Unit
 ) {
     val hasMissions = state.missions.isNotEmpty()
@@ -371,12 +394,27 @@ private fun AlarmRingingRoot(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (showEscapeHatch) {
-            EscapeHatchScreen(
-                haptics = haptics,
-                onInteraction = onInteraction,
-                onBack = { showEscapeHatch = false },
-                onEscapeSuccess = onDismiss
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MissionMutePill(
+                    state = state.missionAudio,
+                    onToggleMute = onToggleMute
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            MissionAudioStatusBanner(state = state.missionAudio)
+            Spacer(modifier = Modifier.height(8.dp))
+            Box(modifier = Modifier.weight(1f)) {
+                EscapeHatchScreen(
+                    haptics = haptics,
+                    onInteraction = onInteraction,
+                    onBack = { showEscapeHatch = false },
+                    onEscapeSuccess = onDismiss
+                )
+            }
             return
         }
 
@@ -394,9 +432,17 @@ private fun AlarmRingingRoot(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary
             )
+            MissionMutePill(
+                state = state.missionAudio,
+                onToggleMute = onToggleMute
+            )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+
+        MissionAudioStatusBanner(state = state.missionAudio)
+
+        Spacer(modifier = Modifier.height(10.dp))
 
         Box(modifier = Modifier.weight(1f)) {
             key(currentIndex) {

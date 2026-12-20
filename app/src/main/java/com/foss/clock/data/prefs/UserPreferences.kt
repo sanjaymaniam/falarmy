@@ -40,6 +40,14 @@ class UserPreferences(deviceProtectedContext: Context) {
         prefs[KEY_FORCE_SPEAKER] ?: true
     }
 
+    val lowerVolumeDuringMission: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_LOWER_VOLUME_DURING_MISSION] ?: true
+    }
+
+    val missionMuteButtonEnabled: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_MISSION_MUTE_BUTTON_ENABLED] ?: true
+    }
+
     val showMiniTimer: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_SHOW_MINI_TIMER] ?: true
     }
@@ -61,6 +69,10 @@ class UserPreferences(deviceProtectedContext: Context) {
     suspend fun getActiveMissionIndexOnce(): Int = activeMissionIndex.first()
 
     suspend fun getForceSpeakerForAlarmsOnce(): Boolean = forceSpeakerForAlarms.first()
+
+    suspend fun getLowerVolumeDuringMissionOnce(): Boolean = lowerVolumeDuringMission.first()
+
+    suspend fun getMissionMuteButtonEnabledOnce(): Boolean = missionMuteButtonEnabled.first()
 
     suspend fun setActiveAlarmState(alarmId: Long, missionIndex: Int = 0) {
         dataStore.edit { prefs ->
@@ -105,6 +117,14 @@ class UserPreferences(deviceProtectedContext: Context) {
         dataStore.edit { prefs -> prefs[KEY_FORCE_SPEAKER] = enabled }
     }
 
+    suspend fun setLowerVolumeDuringMission(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_LOWER_VOLUME_DURING_MISSION] = enabled }
+    }
+
+    suspend fun setMissionMuteButtonEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_MISSION_MUTE_BUTTON_ENABLED] = enabled }
+    }
+
     suspend fun setShowMiniTimer(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[KEY_SHOW_MINI_TIMER] = enabled }
     }
@@ -119,6 +139,8 @@ class UserPreferences(deviceProtectedContext: Context) {
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_USE_24_HOUR_FORMAT = booleanPreferencesKey("use_24_hour_format")
         val KEY_FORCE_SPEAKER = booleanPreferencesKey("force_speaker_for_alarms")
+        val KEY_LOWER_VOLUME_DURING_MISSION = booleanPreferencesKey("lower_volume_during_mission")
+        val KEY_MISSION_MUTE_BUTTON_ENABLED = booleanPreferencesKey("mission_mute_button_enabled")
         val KEY_SHOW_MINI_TIMER = booleanPreferencesKey("show_mini_timer")
         val KEY_AUTO_START_PRESETS = booleanPreferencesKey("auto_start_presets")
         val KEY_ACTIVE_ALARM_ID = longPreferencesKey("active_alarm_id")
