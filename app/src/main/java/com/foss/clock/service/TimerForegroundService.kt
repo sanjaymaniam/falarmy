@@ -328,6 +328,21 @@ class TimerForegroundService : Service() {
                     }
                 } else {
                     miniTimerOverlay.dismiss()
+                    val expired = _expiredState.value
+                    if (expired.isExpired) {
+                        val overrun = (nowElapsed - expired.expiredAtElapsedRealtime).coerceAtLeast(0L)
+                        val title = expired.label.ifBlank { "Timer" }
+                        val text = "Time's up  ${TimerEngine.formatOverrun(overrun)}"
+                        nm.notify(
+                            NOTIFICATION_ID,
+                            buildOngoingNotification(
+                                timer = null,
+                                remainingMillis = 0L,
+                                title = title,
+                                body = text
+                            )
+                        )
+                    }
                 }
                 delay(500L)
             }

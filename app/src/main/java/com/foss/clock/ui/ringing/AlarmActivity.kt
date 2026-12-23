@@ -295,7 +295,7 @@ private fun TimerExpiredScreen(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = TimerEngine.formatOverrun(overrunMillis),
+                text = TimerEngine.formatDuration(0L),
                 style = TextStyle(
                     fontSize = 68.sp,
                     fontWeight = FontWeight.Bold,
@@ -303,11 +303,21 @@ private fun TimerExpiredScreen(
                     fontFeatureSettings = "tnum"
                 )
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = TimerEngine.formatOverrun(overrunMillis),
+                style = TextStyle(
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontFeatureSettings = "tnum"
+                )
+            )
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "Time's up",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
