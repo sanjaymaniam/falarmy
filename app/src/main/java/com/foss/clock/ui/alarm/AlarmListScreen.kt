@@ -181,11 +181,11 @@ fun AlarmListScreen(
                         onToggle = { enabled ->
                             container.haptics.buttonClick()
                             scope.launch {
-                                alarmDao.setEnabled(alarm.id, enabled)
-                                val updated = alarm.copy(isEnabled = enabled)
                                 if (enabled) {
-                                    container.alarmScheduler.schedule(updated)
+                                    alarmDao.setEnabled(alarm.id, true)
+                                    container.alarmScheduler.schedule(alarm.copy(isEnabled = true))
                                 } else {
+                                    alarmDao.disableAndResetSkip(alarm.id)
                                     container.alarmScheduler.cancel(alarm.id)
                                 }
                             }

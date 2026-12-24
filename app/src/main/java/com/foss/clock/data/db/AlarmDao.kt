@@ -23,6 +23,9 @@ interface AlarmDao {
     @Query("UPDATE alarms SET isEnabled = :enabled WHERE id = :id")
     suspend fun setEnabled(id: Long, enabled: Boolean)
 
+    @Query("UPDATE alarms SET isEnabled = 0, skipNextOccurrence = 0 WHERE id = :id")
+    suspend fun disableAndResetSkip(id: Long)
+
     @Query("UPDATE alarms SET skipNextOccurrence = :skip WHERE id = :id")
     suspend fun setSkipNextOccurrence(id: Long, skip: Boolean)
 
