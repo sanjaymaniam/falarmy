@@ -27,6 +27,8 @@ import android.speech.tts.UtteranceProgressListener
 import com.foss.clock.R
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
+import com.foss.clock.domain.alarm.AlarmPlaybackPolicy
+import com.foss.clock.domain.alarm.AlarmPlaybackPolicyResolver
 import com.foss.clock.domain.alarm.BundledAlarmSounds
 import com.foss.clock.domain.alarm.MissionAudioController
 import com.foss.clock.domain.alarm.MissionAudioState
@@ -76,6 +78,7 @@ class AlarmForegroundService : Service() {
     private var ttsReady: Boolean = false
     private var isTtsSpeaking: Boolean = false
     private var isVibrationPausedForMute: Boolean = false
+    private var shouldVibrateForCurrentAlarm: Boolean = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var screenReceiverRegistered: Boolean = false
 
@@ -130,7 +133,8 @@ class AlarmForegroundService : Service() {
 
         val placeholderNotification = buildNotification(
             alarmLabel = getString(R.string.app_name),
-            alarmId = alarmId
+            alarmId = alarmId,
+            channelId = CHANNEL_ID
         )
         startForeground(
             NOTIFICATION_ID,
@@ -165,13 +169,24 @@ class AlarmForegroundService : Service() {
                 }
             }
 
-            // Refresh notification with actual alarm label
+            // Refresh notification with actual alarm label and DND channel policy
+            val overrideDndAndSilent = container.userPreferences.getOverrideDndAndSilentModeOnce()
+            val playbackPolicy = resolvePlaybackPolicy(
+                overrideDndAndSilentMode = overrideDndAndSilent,
+                alarmVibrate = alarm.vibrate
+            )
+            val notificationChannelId = if (playbackPolicy.bypassDnd) {
+                CHANNEL_ID
+            } else {
+                CHANNEL_ID_RESPECT_DND
+            }
             val notificationManager = getSystemService(NotificationManager::class.java)
             notificationManager.notify(
                 NOTIFICATION_ID,
                 buildNotification(
                     alarmLabel = alarm.label.ifBlank { formatTime(alarm.hour, alarm.minute) },
-                    alarmId = alarm.id
+                    alarmId = alarm.id,
+                    channelId = notificationChannelId
                 )
             )
 
@@ -184,6 +199,7 @@ class AlarmForegroundService : Service() {
             )
             isVibrationPausedForMute = false
             isTtsSpeaking = false
+            shouldVibrateForCurrentAlarm = playbackPolicy.vibrate
 
             val missions = MissionRunner.parseMissions(alarm.missionsJson)
             if (existingMissionIndex > 0 && missions.isNotEmpty()) {
@@ -202,13 +218,17 @@ class AlarmForegroundService : Service() {
             val forceSpeaker = container.userPreferences.getForceSpeakerForAlarmsOnce()
             val speakIntervalSec = alarm.speakTimeIntervalSeconds
             val use24Hour = container.userPreferences.use24HourFormat.first()
-            overrideSystemVolume(alarm.volumePercent)
-            startAudio(alarm, forceSpeaker)
-            startMissionAudioTicker()
-            if (alarm.vibrate) {
+            if (playbackPolicy.overrideVolume) {
+                overrideSystemVolume(alarm.volumePercent)
+            }
+            if (playbackPolicy.playAudio) {
+                startAudio(alarm, forceSpeaker)
+                startMissionAudioTicker()
+            }
+            if (playbackPolicy.vibrate) {
                 startVibration()
             }
-            if (speakIntervalSec > 0) {
+            if (playbackPolicy.playAudio && speakIntervalSec > 0) {
                 startSpokenTimeAnnouncer(speakIntervalSec, use24Hour)
             }
 
@@ -276,6 +296,30 @@ class AlarmForegroundService : Service() {
                 applyMissionAudioEffects(updatedAudio)
             }
         }
+    }
+
+    private fun resolvePlaybackPolicy(
+        overrideDndAndSilentMode: Boolean,
+        alarmVibrate: Boolean
+    ): AlarmPlaybackPolicy {
+        val notificationManager = getSystemService(NotificationManager::class.java)
+        val audioManager = getSystemService(AudioManager::class.java)
+        val interruptionFilter = notificationManager.currentInterruptionFilter
+        val dndAllowsAlarms = runCatching {
+            val policy = notificationManager.notificationPolicy
+            (policy.priorityCategories and NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS) != 0
+        }.getOrDefault(false)
+        val ringerMode = audioManager.ringerMode
+        val currentAlarmVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
+
+        return AlarmPlaybackPolicyResolver.resolve(
+            overrideDndAndSilentMode = overrideDndAndSilentMode,
+            alarmVibrate = alarmVibrate,
+            interruptionFilter = interruptionFilter,
+            dndAllowsAlarms = dndAllowsAlarms,
+            ringerMode = ringerMode,
+            currentAlarmVolume = currentAlarmVolume
+        )
     }
 
     private fun overrideSystemVolume(volumePercent: Int) {
@@ -395,7 +439,7 @@ class AlarmForegroundService : Service() {
 
     private fun applyMissionAudioEffects(missionState: MissionAudioState) {
         if (missionState.isMuted) {
-            if (!isVibrationPausedForMute && _ringingState.value.alarm?.vibrate == true) {
+            if (!isVibrationPausedForMute && shouldVibrateForCurrentAlarm) {
                 stopVibration()
                 isVibrationPausedForMute = true
             }
@@ -405,7 +449,7 @@ class AlarmForegroundService : Service() {
             }
         } else if (isVibrationPausedForMute) {
             isVibrationPausedForMute = false
-            if (_ringingState.value.alarm?.vibrate == true && _ringingState.value.isRinging) {
+            if (shouldVibrateForCurrentAlarm && _ringingState.value.isRinging) {
                 startVibration()
             }
         }
@@ -554,7 +598,11 @@ class AlarmForegroundService : Service() {
         startActivity(activityIntent)
     }
 
-    private fun buildNotification(alarmLabel: String, alarmId: Long): Notification {
+    private fun buildNotification(
+        alarmLabel: String,
+        alarmId: Long,
+        channelId: String = CHANNEL_ID
+    ): Notification {
         val activityIntent = Intent(this, AlarmActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -568,7 +616,7 @@ class AlarmForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        return Notification.Builder(this, CHANNEL_ID)
+        return Notification.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_alarm)
             .setContentTitle(getString(R.string.app_name))
             .setContentText("$alarmLabel - Tap to open")
@@ -584,20 +632,34 @@ class AlarmForegroundService : Service() {
 
     private fun ensureChannel() {
         val notificationManager = getSystemService(NotificationManager::class.java)
-        if (notificationManager.getNotificationChannel(CHANNEL_ID) != null) return
-
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Alarm Ringing",
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = "Full-screen alarm alerts"
-            setSound(null, null)
-            enableVibration(false)
-            setBypassDnd(true)
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        if (notificationManager.getNotificationChannel(CHANNEL_ID) == null) {
+            val bypassChannel = NotificationChannel(
+                CHANNEL_ID,
+                "Alarm Ringing",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Full-screen alarm alerts"
+                setSound(null, null)
+                enableVibration(false)
+                setBypassDnd(true)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+            notificationManager.createNotificationChannel(bypassChannel)
         }
-        notificationManager.createNotificationChannel(channel)
+        if (notificationManager.getNotificationChannel(CHANNEL_ID_RESPECT_DND) == null) {
+            val respectDndChannel = NotificationChannel(
+                CHANNEL_ID_RESPECT_DND,
+                "Alarm Ringing (Respect DND)",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Full-screen alarm alerts that respect Do Not Disturb"
+                setSound(null, null)
+                enableVibration(false)
+                setBypassDnd(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+            notificationManager.createNotificationChannel(respectDndChannel)
+        }
     }
 
     private fun acquireWakeLock() {
@@ -638,6 +700,7 @@ class AlarmForegroundService : Service() {
         unregisterScreenReceiver()
         stopAudio()
         stopVibration()
+        shouldVibrateForCurrentAlarm = false
         restoreSystemVolume()
         releaseWakeLock()
         _ringingState.value = RingingState()
@@ -650,6 +713,7 @@ class AlarmForegroundService : Service() {
         unregisterScreenReceiver()
         stopAudio()
         stopVibration()
+        shouldVibrateForCurrentAlarm = false
         restoreSystemVolume()
         releaseWakeLock()
         _ringingState.value = RingingState()
@@ -663,6 +727,7 @@ class AlarmForegroundService : Service() {
 
     companion object {
         const val CHANNEL_ID = "alarm_ringing"
+        const val CHANNEL_ID_RESPECT_DND = "alarm_ringing_dnd_aware"
         const val NOTIFICATION_ID = 1001
 
         const val ACTION_START_ALARM = "com.foss.clock.ACTION_START_ALARM"

@@ -59,6 +59,10 @@ class UserPreferencesTest {
         prefs.setForceSpeakerForAlarms(false)
         assertFalse(prefs.getForceSpeakerForAlarmsOnce())
 
+        assertTrue(prefs.getOverrideDndAndSilentModeOnce())
+        prefs.setOverrideDndAndSilentMode(false)
+        assertFalse(prefs.getOverrideDndAndSilentModeOnce())
+
         assertTrue(prefs.getLowerVolumeDuringMissionOnce())
         prefs.setLowerVolumeDuringMission(false)
         assertFalse(prefs.getLowerVolumeDuringMissionOnce())

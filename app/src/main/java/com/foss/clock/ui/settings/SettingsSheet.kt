@@ -123,6 +123,7 @@ fun SettingsSheet(
     val selectedThemeMode = ThemeMode.fromName(themeModeName)
     val use24Hour by prefs.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
     val forceSpeaker by prefs.forceSpeakerForAlarms.collectAsStateWithLifecycle(initialValue = true)
+    val overrideDndAndSilent by prefs.overrideDndAndSilentMode.collectAsStateWithLifecycle(initialValue = true)
     val lowerVolumeDuringMission by prefs.lowerVolumeDuringMission.collectAsStateWithLifecycle(initialValue = true)
     val missionMuteButtonEnabled by prefs.missionMuteButtonEnabled.collectAsStateWithLifecycle(initialValue = true)
     val showMiniTimer by prefs.showMiniTimer.collectAsStateWithLifecycle(initialValue = true)
@@ -435,6 +436,13 @@ fun SettingsSheet(
                             subtitle = "Play alarm through phone speaker even with Bluetooth connected",
                             checked = forceSpeaker,
                             onCheckedChange = { scope.launch { prefs.setForceSpeakerForAlarms(it) } }
+                        )
+
+                        SettingsSwitchRow(
+                            title = "Override DND & Silent Mode",
+                            subtitle = "Play alarm sound on top even when Do Not Disturb or Silent mode is active",
+                            checked = overrideDndAndSilent,
+                            onCheckedChange = { scope.launch { prefs.setOverrideDndAndSilentMode(it) } }
                         )
 
                         SettingsSwitchRow(
