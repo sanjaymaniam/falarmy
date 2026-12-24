@@ -20,5 +20,7 @@ data class AlarmEntity(
     val maxSnoozeCount: Int = 0, // 0 = disabled
     val wakeUpCheckMinutes: Int? = null, // null = disabled
     val speakTimeIntervalSeconds: Int = 0, // 0 = disabled
-    val missionsJson: String = "[]" // Serialized List<MissionConfig>
+    val missionsJson: String = "[]", // Serialized List<MissionConfig>
+    val coverPhotoPath: String? = null, // Device-protected path to JPEG cover photo
+    val customMessage: String = "" // Optional message shown on ringing screen
 )

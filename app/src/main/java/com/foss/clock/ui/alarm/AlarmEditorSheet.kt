@@ -1,11 +1,13 @@
 package com.foss.clock.ui.alarm
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,11 +36,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -61,6 +66,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -70,8 +76,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
@@ -79,6 +88,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -87,6 +97,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
+import com.foss.clock.data.media.CustomAudioTrack
+import com.foss.clock.data.media.CustomMediaStore
 import com.foss.clock.domain.alarm.AlarmSoundPreviewPlayer
 import com.foss.clock.domain.alarm.BundledAlarmSounds
 import com.foss.clock.domain.alarm.NextAlarmCalculator
@@ -102,8 +114,10 @@ import com.foss.clock.ui.theme.DestructiveRed
 import com.foss.clock.ui.theme.PixelHaptics
 import java.time.ZonedDateTime
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val DAY_LABELS = listOf("M", "T", "W", "T", "F", "S", "S")
 
@@ -163,7 +177,13 @@ fun AlarmEditorSheet(
         }
     }
     var label by remember { mutableStateOf(initialAlarm?.label ?: "") }
+    var customMessage by remember { mutableStateOf(initialAlarm?.customMessage ?: "") }
+    var coverPhotoPath by remember { mutableStateOf(initialAlarm?.coverPhotoPath) }
+    var coverPhotoError by remember { mutableStateOf<String?>(null) }
     var ringtoneUri by remember { mutableStateOf(initialAlarm?.ringtoneUri) }
+    var customTracks by remember { mutableStateOf<List<CustomAudioTrack>>(emptyList()) }
+    var customAudioError by remember { mutableStateOf<String?>(null) }
+    var customAudioPickerCallback by remember { mutableStateOf<((CustomAudioTrack) -> Unit)?>(null) }
     var volumePercent by remember { mutableIntStateOf(initialAlarm?.volumePercent ?: 85) }
     var gradualRampSeconds by remember { mutableIntStateOf(initialAlarm?.gradualRampSeconds ?: 30) }
     var vibrate by remember { mutableStateOf(initialAlarm?.vibrate ?: true) }
@@ -182,21 +202,65 @@ fun AlarmEditorSheet(
         }
     }
 
+    LaunchedEffect(Unit) {
+        customTracks = withContext(Dispatchers.IO) {
+            CustomMediaStore.listAudioTracks(context)
+        }
+    }
+
+    val customTitleMap = remember(customTracks) {
+        customTracks.associate { it.uriToken to it.title }
+    }
+
     val audioPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
+            customAudioError = null
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    CustomMediaStore.importAudio(context, uri)
+                }
+                result.onSuccess { track ->
+                    val refreshed = withContext(Dispatchers.IO) {
+                        CustomMediaStore.listAudioTracks(context)
+                    }
+                    customTracks = refreshed
+                    val cb = customAudioPickerCallback
+                    if (cb != null) {
+                        cb(track)
+                    } else {
+                        val current = BundledAlarmSounds.parseSelection(ringtoneUri)
+                        ringtoneUri = if (current.isRandom) {
+                            BundledAlarmSounds.encodeSelection(
+                                current.uris + track.uriToken,
+                                isRandom = true
+                            )
+                        } else {
+                            track.uriToken
+                        }
+                    }
+                }.onFailure { err ->
+                    customAudioError = err.message ?: "Could not import audio file"
+                }
             }
-            val current = BundledAlarmSounds.parseSelection(ringtoneUri)
-            ringtoneUri = if (current.isRandom) {
-                BundledAlarmSounds.encodeSelection(current.uris + uri.toString(), isRandom = true)
-            } else {
-                uri.toString()
+        }
+    }
+
+    val coverPhotoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            coverPhotoError = null
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    CustomMediaStore.importCoverPhoto(context, uri)
+                }
+                result.onSuccess { newPath ->
+                    coverPhotoPath = newPath
+                }.onFailure { err ->
+                    coverPhotoError = err.message ?: "Could not load selected photo"
+                }
             }
         }
     }
@@ -259,7 +323,9 @@ fun AlarmEditorSheet(
                                 maxSnoozeCount = maxSnoozeCount,
                                 wakeUpCheckMinutes = wakeUpCheckMinutes,
                                 speakTimeIntervalSeconds = speakTimeIntervalSeconds,
-                                missionsJson = MissionRunner.encodeMissions(missions.toList())
+                                missionsJson = MissionRunner.encodeMissions(missions.toList()),
+                                coverPhotoPath = coverPhotoPath,
+                                customMessage = customMessage.trim()
                             )
                             onSave(entity)
                         }
@@ -451,6 +517,25 @@ fun AlarmEditorSheet(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                // Cover Photo & Custom Message
+                CoverPhotoMessageCard(
+                    coverPhotoPath = coverPhotoPath,
+                    customMessage = customMessage,
+                    errorText = coverPhotoError,
+                    onCustomMessageChange = { customMessage = it },
+                    onPickPhoto = {
+                        haptics.buttonClick()
+                        coverPhotoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onRemovePhoto = {
+                        haptics.buttonClick()
+                        coverPhotoPath = null
+                        coverPhotoError = null
+                    }
+                )
+
                 // Sound & Volume
                 Row(
                     modifier = Modifier
@@ -477,9 +562,11 @@ fun AlarmEditorSheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = BundledAlarmSounds.describeSelection(ringtoneUri),
+                                text = BundledAlarmSounds.describeSelection(ringtoneUri, customTitleMap),
                                 color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -746,6 +833,8 @@ fun AlarmEditorSheet(
     if (showSoundPicker) {
         AlarmSoundPickerDialog(
             initialUri = ringtoneUri,
+            customTracks = customTracks,
+            errorText = customAudioError,
             isPlaying = previewState.isPlaying,
             haptics = haptics,
             onPreviewSound = { previewUri ->
@@ -758,13 +847,37 @@ fun AlarmEditorSheet(
                 )
             },
             onStopPreview = { soundPreviewPlayer.stop() },
-            onPickCustomAudio = { audioPickerLauncher.launch(arrayOf("audio/*")) },
+            onPickCustomAudio = { onImported ->
+                customAudioPickerCallback = onImported
+                audioPickerLauncher.launch(arrayOf("audio/mpeg", "audio/mp3", "audio/*"))
+            },
+            onDeleteCustomTrack = { token ->
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        CustomMediaStore.deleteAudioTrack(context, token)
+                    }
+                    customTracks = withContext(Dispatchers.IO) {
+                        CustomMediaStore.listAudioTracks(context)
+                    }
+                    val current = BundledAlarmSounds.parseSelection(ringtoneUri)
+                    if (token in current.uris) {
+                        ringtoneUri = BundledAlarmSounds.encodeSelection(
+                            current.uris.filterNot { it == token },
+                            isRandom = current.isRandom
+                        )
+                    }
+                }
+            },
             onDismiss = {
                 soundPreviewPlayer.stop()
+                customAudioPickerCallback = null
+                customAudioError = null
                 showSoundPicker = false
             },
             onSave = { updatedUri ->
                 soundPreviewPlayer.stop()
+                customAudioPickerCallback = null
+                customAudioError = null
                 ringtoneUri = updatedUri
                 showSoundPicker = false
             }
@@ -1259,13 +1372,157 @@ private fun to24Hour(hour12: Int, isPm: Boolean): Int {
 }
 
 @Composable
+private fun CoverPhotoMessageCard(
+    coverPhotoPath: String?,
+    customMessage: String,
+    errorText: String?,
+    onCustomMessageChange: (String) -> Unit,
+    onPickPhoto: () -> Unit,
+    onRemovePhoto: () -> Unit
+) {
+    val coverBitmap by produceState<Bitmap?>(initialValue = null, coverPhotoPath) {
+        value = withContext(Dispatchers.IO) {
+            CustomMediaStore.decodeCoverPhoto(coverPhotoPath, maxDimensionPx = 960)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.Image,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+                Column(modifier = Modifier.padding(start = 10.dp)) {
+                    Text(
+                        text = "Cover Photo & Message",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Shown on the ringing screen when the alarm fires",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        if (coverBitmap != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(172.dp)
+                    .clip(RoundedCornerShape(16.dp))
+            ) {
+                Image(
+                    bitmap = coverBitmap!!.asImageBitmap(),
+                    contentDescription = "Alarm cover photo preview",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.15f),
+                                    Color.Black.copy(alpha = 0.65f)
+                                )
+                            )
+                        )
+                )
+                if (customMessage.isNotBlank()) {
+                    Text(
+                        text = customMessage.trim(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = onPickPhoto,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Image,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .padding(end = 4.dp)
+                )
+                Text(if (coverPhotoPath == null) "Add Cover Photo" else "Change Photo")
+            }
+            if (coverPhotoPath != null) {
+                OutlinedButton(onClick = onRemovePhoto) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = "Remove cover photo",
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+
+        if (!errorText.isNullOrBlank()) {
+            Text(
+                text = errorText,
+                style = MaterialTheme.typography.bodySmall,
+                color = DestructiveRed
+            )
+        }
+
+        OutlinedTextField(
+            value = customMessage,
+            onValueChange = { onCustomMessageChange(it.take(180)) },
+            label = { Text("Custom message") },
+            placeholder = { Text("Optional wake-up note shown with your alarm") },
+            minLines = 1,
+            maxLines = 3,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
 private fun AlarmSoundPickerDialog(
     initialUri: String?,
+    customTracks: List<CustomAudioTrack>,
+    errorText: String?,
     isPlaying: Boolean,
     haptics: PixelHaptics,
     onPreviewSound: (String?) -> Unit,
     onStopPreview: () -> Unit,
-    onPickCustomAudio: () -> Unit,
+    onPickCustomAudio: (onImported: (CustomAudioTrack) -> Unit) -> Unit,
+    onDeleteCustomTrack: (String) -> Unit,
     onDismiss: () -> Unit,
     onSave: (String?) -> Unit
 ) {
@@ -1416,6 +1673,164 @@ private fun AlarmSoundPickerDialog(
                         }
                     }
 
+                    // Custom imported tunes section
+                    Text(
+                        text = "Your Custom Tunes",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+
+                    OutlinedButton(
+                        onClick = {
+                            haptics.buttonClick()
+                            onPickCustomAudio { importedTrack ->
+                                if (randomMode) {
+                                    if (importedTrack.uriToken !in selectedUris) {
+                                        selectedUris.add(importedTrack.uriToken)
+                                    }
+                                } else {
+                                    selectedUris.clear()
+                                    selectedUris.add(importedTrack.uriToken)
+                                }
+                                previewingUri = importedTrack.uriToken
+                                onPreviewSound(importedTrack.uriToken)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.UploadFile,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .padding(end = 6.dp)
+                        )
+                        Text("Add Custom Tune (MP3)")
+                    }
+
+                    if (!errorText.isNullOrBlank()) {
+                        Text(
+                            text = errorText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DestructiveRed
+                        )
+                    }
+
+                    customTracks.forEach { track ->
+                        val isSelected = track.uriToken in selectedUris
+                        val isTrackPreviewing = isPlaying && previewingUri == track.uriToken
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (isSelected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
+                                )
+                                .clickable {
+                                    haptics.buttonClick()
+                                    if (randomMode) {
+                                        if (isSelected) {
+                                            selectedUris.remove(track.uriToken)
+                                            if (isTrackPreviewing) {
+                                                onStopPreview()
+                                                previewingUri = null
+                                            }
+                                        } else {
+                                            selectedUris.add(track.uriToken)
+                                            previewingUri = track.uriToken
+                                            onPreviewSound(track.uriToken)
+                                        }
+                                    } else {
+                                        selectedUris.clear()
+                                        selectedUris.add(track.uriToken)
+                                        if (isTrackPreviewing) {
+                                            onStopPreview()
+                                            previewingUri = null
+                                        } else {
+                                            previewingUri = track.uriToken
+                                            onPreviewSound(track.uriToken)
+                                        }
+                                    }
+                                }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = track.title,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Imported audio · Offline ready",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (isTrackPreviewing) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Stop,
+                                        contentDescription = "Stop preview",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                if (randomMode) {
+                                    Checkbox(
+                                        checked = isSelected,
+                                        onCheckedChange = { checked ->
+                                            haptics.buttonClick()
+                                            if (checked && !isSelected) {
+                                                selectedUris.add(track.uriToken)
+                                                previewingUri = track.uriToken
+                                                onPreviewSound(track.uriToken)
+                                            } else if (!checked) {
+                                                selectedUris.remove(track.uriToken)
+                                                if (isTrackPreviewing) {
+                                                    onStopPreview()
+                                                    previewingUri = null
+                                                }
+                                            }
+                                        }
+                                    )
+                                } else if (isSelected) {
+                                    Text(
+                                        text = "Selected",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        haptics.buttonClick()
+                                        if (isTrackPreviewing) {
+                                            onStopPreview()
+                                            previewingUri = null
+                                        }
+                                        selectedUris.remove(track.uriToken)
+                                        onDeleteCustomTrack(track.uriToken)
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteOutline,
+                                        contentDescription = "Delete custom tune",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     Text(
                         text = "Bundled Sounds",
                         style = MaterialTheme.typography.labelLarge,
@@ -1510,20 +1925,15 @@ private fun AlarmSoundPickerDialog(
                         }
                     }
 
-                    val customUris = selectedUris.filter { !it.startsWith("bundled:") }
-                    if (customUris.isNotEmpty()) {
+                    val legacyCustomUris = selectedUris.filter {
+                        !it.startsWith("bundled:") && !it.startsWith(CustomAudioTrack.CUSTOM_AUDIO_PREFIX)
+                    }
+                    if (legacyCustomUris.isNotEmpty()) {
                         Text(
-                            text = "Custom Audio (${customUris.size} selected)",
+                            text = "Legacy Custom URI (${legacyCustomUris.size} selected)",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
-                    }
-
-                    OutlinedButton(
-                        onClick = onPickCustomAudio,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Pick Custom Audio File")
                     }
                 }
             }

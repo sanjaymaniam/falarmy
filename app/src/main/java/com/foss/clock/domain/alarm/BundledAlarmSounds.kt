@@ -5,6 +5,8 @@ import android.media.RingtoneManager
 import android.net.Uri
 import androidx.annotation.RawRes
 import com.foss.clock.R
+import com.foss.clock.data.media.CustomAudioTrack
+import com.foss.clock.data.media.CustomMediaStore
 import kotlin.random.Random
 
 data class BundledSound(
@@ -116,7 +118,10 @@ object BundledAlarmSounds {
         }
     }
 
-    fun describeSelection(ringtoneUri: String?): String {
+    fun describeSelection(
+        ringtoneUri: String?,
+        customTitles: Map<String, String> = emptyMap()
+    ): String {
         val selection = parseSelection(ringtoneUri)
         if (selection.uris.isEmpty()) return "Default Alarm Sound"
         if (selection.isRandom || selection.uris.size > 1) {
@@ -124,11 +129,14 @@ object BundledAlarmSounds {
         }
         val single = selection.uris.first()
         val bundled = findByToken(single)
-        return if (bundled != null) {
-            "${bundled.title} - ${bundled.artist}"
-        } else {
-            "Custom Audio File"
+        if (bundled != null) {
+            return "${bundled.title} - ${bundled.artist}"
         }
+        customTitles[single]?.let { return it }
+        if (single.startsWith(CustomAudioTrack.CUSTOM_AUDIO_PREFIX)) {
+            return "Custom Tune"
+        }
+        return "Custom Audio File"
     }
 
     fun pickToken(ringtoneUri: String?, random: Random = Random.Default): String? {
@@ -148,7 +156,14 @@ object BundledAlarmSounds {
             if (bundled != null) {
                 return Uri.parse("android.resource://${context.packageName}/${bundled.resId}")
             }
-            return Uri.parse(picked)
+            if (picked.startsWith(CustomAudioTrack.CUSTOM_AUDIO_PREFIX)) {
+                val file = CustomMediaStore.resolveAudioFile(context, picked)
+                if (file != null) {
+                    return Uri.fromFile(file)
+                }
+            } else {
+                return Uri.parse(picked)
+            }
         }
         return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)

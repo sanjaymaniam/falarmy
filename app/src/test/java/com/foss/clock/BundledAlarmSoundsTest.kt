@@ -48,4 +48,14 @@ class BundledAlarmSoundsTest {
         assertTrue(parsed.isRandom)
         assertEquals(listOf("bundled:glow", "bundled:cooking"), parsed.uris)
     }
+
+    @Test
+    fun describeSelection_resolvesCustomTrackTitleMap() {
+        val token = "custom:abcd1234_morning_jam.mp3"
+        assertEquals(
+            "Morning Jam",
+            BundledAlarmSounds.describeSelection(token, mapOf(token to "Morning Jam"))
+        )
+        assertEquals("Custom Tune", BundledAlarmSounds.describeSelection(token))
+    }
 }

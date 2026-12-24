@@ -61,7 +61,9 @@ class BackupManagerTest {
                 minute = 45,
                 label = "Gym",
                 wakeUpCheckMinutes = 5,
-                speakTimeIntervalSeconds = 30
+                speakTimeIntervalSeconds = 30,
+                coverPhotoPath = "/tmp/cover.jpg",
+                customMessage = "Get up and run"
             )
         )
         database.timerDao().upsertPreset(
@@ -75,6 +77,8 @@ class BackupManagerTest {
         assertEquals(1, decoded.alarms.size)
         assertEquals("Gym", decoded.alarms.first().label)
         assertEquals(30, decoded.alarms.first().speakTimeIntervalSeconds)
+        assertEquals("/tmp/cover.jpg", decoded.alarms.first().coverPhotoPath)
+        assertEquals("Get up and run", decoded.alarms.first().customMessage)
         assertEquals(1, decoded.presets.size)
         assertEquals("Pomodoro", decoded.presets.first().label)
         assertTrue(decoded.prefs.useDynamicColor)

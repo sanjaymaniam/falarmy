@@ -22,7 +22,9 @@ class BackupSerializerTest {
                     minute = 15,
                     repeatDaysBitmask = 0b0011111,
                     label = "Workday",
-                    wakeUpCheckMinutes = 5
+                    wakeUpCheckMinutes = 5,
+                    coverPhotoPath = "/data/cover.jpg",
+                    customMessage = "Time to move"
                 )
             ),
             presets = listOf(

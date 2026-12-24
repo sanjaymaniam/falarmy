@@ -1,5 +1,6 @@
 package com.foss.clock.ui.ringing
 
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -9,6 +10,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,18 +36,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
+import com.foss.clock.data.media.CustomMediaStore
 import com.foss.clock.domain.alarm.MissionAudioMode
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.timer.TimerEngine
@@ -58,7 +67,9 @@ import com.foss.clock.ui.theme.PixelHaptics
 import com.foss.clock.ui.theme.ThemeMode
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Full-screen lock-screen activity for ringing alarms and active missions.
@@ -511,74 +522,134 @@ private fun AlarmRingingIdleView(
     }
     val alarm = state.alarm
     val canSnooze = alarm != null && state.snoozeCount < alarm.maxSnoozeCount
+    val customMessage = alarm?.customMessage?.trim().orEmpty()
+    val coverBitmap by produceState<Bitmap?>(initialValue = null, alarm?.coverPhotoPath) {
+        value = withContext(Dispatchers.IO) {
+            CustomMediaStore.decodeCoverPhoto(alarm?.coverPhotoPath)
+        }
+    }
+    val hasCover = coverBitmap != null
+    val primaryTextColor = if (hasCover) Color.White else MaterialTheme.colorScheme.onBackground
+    val secondaryTextColor = if (hasCover) {
+        Color.White.copy(alpha = 0.88f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = currentTime.format(timeFormatter),
-                style = TextStyle(
-                    fontSize = 76.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontFeatureSettings = "tnum"
-                )
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (coverBitmap != null) {
+            Image(
+                bitmap = coverBitmap!!.asImageBitmap(),
+                contentDescription = "Alarm cover photo",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
             )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = alarm?.label?.ifBlank { "Alarm" } ?: "Alarm",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Black.copy(alpha = 0.45f),
+                                Color.Black.copy(alpha = 0.35f),
+                                Color.Black.copy(alpha = 0.78f)
+                            )
+                        )
+                    )
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            if (canSnooze) {
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = currentTime.format(timeFormatter),
+                    style = TextStyle(
+                        fontSize = 76.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryTextColor,
+                        fontFeatureSettings = "tnum"
+                    )
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = alarm?.label?.ifBlank { "Alarm" } ?: "Alarm",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = secondaryTextColor
+                )
+                if (customMessage.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (hasCover) {
+                            Color.Black.copy(alpha = 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        }
+                    ) {
+                        Text(
+                            text = customMessage,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (hasCover) Color.White else MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (canSnooze) {
+                    Button(
+                        onClick = onSnooze,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(60.dp),
+                        shape = RoundedCornerShape(30.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (hasCover) {
+                                Color.White.copy(alpha = 0.22f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            contentColor = if (hasCover) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+                    ) {
+                        Text(
+                            text = "Snooze ${alarm!!.snoozeMinutes}m",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+
                 Button(
-                    onClick = onSnooze,
+                    onClick = onPrimaryAction,
                     modifier = Modifier
                         .weight(1f)
                         .height(60.dp),
                     shape = RoundedCornerShape(30.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurface
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
                     Text(
-                        text = "Snooze ${alarm!!.snoozeMinutes}m",
-                        style = MaterialTheme.typography.titleMedium
+                        text = if (hasMissions) "Start Mission" else "Dismiss",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
-            }
-
-            Button(
-                onClick = onPrimaryAction,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(60.dp),
-                shape = RoundedCornerShape(30.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Text(
-                    text = if (hasMissions) "Start Mission" else "Dismiss",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
             }
         }
     }

@@ -26,7 +26,9 @@ data class BackupAlarm(
     val maxSnoozeCount: Int = 0,
     val wakeUpCheckMinutes: Int? = null,
     val speakTimeIntervalSeconds: Int = 0,
-    val missionsJson: String = "[]"
+    val missionsJson: String = "[]",
+    val coverPhotoPath: String? = null,
+    val customMessage: String = ""
 )
 
 @Serializable
@@ -86,7 +88,9 @@ class BackupManager(
                 maxSnoozeCount = a.maxSnoozeCount,
                 wakeUpCheckMinutes = a.wakeUpCheckMinutes,
                 speakTimeIntervalSeconds = a.speakTimeIntervalSeconds,
-                missionsJson = a.missionsJson
+                missionsJson = a.missionsJson,
+                coverPhotoPath = a.coverPhotoPath,
+                customMessage = a.customMessage
             )
         }
         val presets = database.timerDao().observePresets().first().map { p ->
@@ -127,7 +131,9 @@ class BackupManager(
                 maxSnoozeCount = b.maxSnoozeCount.coerceIn(0, 5),
                 wakeUpCheckMinutes = b.wakeUpCheckMinutes,
                 speakTimeIntervalSeconds = b.speakTimeIntervalSeconds.coerceAtLeast(0),
-                missionsJson = b.missionsJson
+                missionsJson = b.missionsJson,
+                coverPhotoPath = b.coverPhotoPath,
+                customMessage = b.customMessage
             )
             val id = alarmDao.upsert(entity)
             importedAlarms.add(entity.copy(id = id))
