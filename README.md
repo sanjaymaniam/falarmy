@@ -10,7 +10,7 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL-3.0-or-later" /></a>
     <img src="https://img.shields.io/badge/Android-15%2B%20(API%2035%2B)-3DDC84?logo=android&logoColor=white" alt="Android 15+ (API 35+)" />
     <img src="https://img.shields.io/badge/Offline-100%25%20%7C%20Zero%20Telemetry-244225" alt="100% Offline, Zero Telemetry" />
-    <a href="https://github.com/sanjaymaniam/falarmy/releases"><img src="https://img.shields.io/badge/Version-0.1.2-8AA381" alt="Version 0.1.2" /></a>
+    <a href="https://github.com/sanjaymaniam/falarmy/releases"><img src="https://img.shields.io/badge/Version-0.1.3-8AA381" alt="Version 0.1.3" /></a>
   </p>
 
   <p>

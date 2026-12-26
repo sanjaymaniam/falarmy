@@ -1,0 +1,7 @@
+What's new in v0.1.3:
+- Added custom MP3 tune import and alarm cover photo with message
+- Added optional DND and silent mode override setting for alarms
+- Lowered alarm volume during mission solve with anti-sleep 10s mute
+- Added negative elapsed overrun display below completed 00:00 timers
+- Reset the skip-next flag when an alarm is turned off
+- Updated README with One UI-inspired timer rationale
