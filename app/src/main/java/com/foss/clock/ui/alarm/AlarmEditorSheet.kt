@@ -1121,30 +1121,13 @@ private fun AlarmRingingPreviewDialog(
 
                     Row(
                         modifier = Modifier
-                            .align(Alignment.TopCenter)
+                            .align(Alignment.TopEnd)
                             .fillMaxWidth()
                             .systemBarsPadding()
                             .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = Color.Black.copy(alpha = 0.55f)
-                        ) {
-                            Text(
-                                text = if (previewState.isPlaying) {
-                                    "Preview · ${previewState.rampProgressPercent}%"
-                                } else {
-                                    "Preview · Muted"
-                                },
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                            )
-                        }
-
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
