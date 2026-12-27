@@ -442,17 +442,6 @@ private fun AlarmRingingRoot(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (showEscapeHatch) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                MissionMutePill(
-                    state = state.missionAudio,
-                    onToggleMute = onToggleMute
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
             MissionAudioStatusBanner(state = state.missionAudio)
             Spacer(modifier = Modifier.height(8.dp))
             Box(modifier = Modifier.weight(1f)) {
@@ -471,7 +460,7 @@ private fun AlarmRingingRoot(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -479,10 +468,6 @@ private fun AlarmRingingRoot(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary
-            )
-            MissionMutePill(
-                state = state.missionAudio,
-                onToggleMute = onToggleMute
             )
         }
 

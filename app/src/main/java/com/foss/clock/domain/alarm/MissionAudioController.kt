@@ -67,7 +67,7 @@ data class MissionAudioState(
  * - If no interaction occurs during a 10-second mute, audio snaps back to 100% full volume
  */
 class MissionAudioController(
-    private val focusVolumeMultiplier: Float = DEFAULT_FOCUS_VOLUME_MULTIPLIER,
+    private var focusVolumeMultiplier: Float = DEFAULT_FOCUS_VOLUME_MULTIPLIER,
     private val muteDurationMs: Long = DEFAULT_MUTE_DURATION_MS,
     private val cooldownDurationMs: Long = DEFAULT_COOLDOWN_DURATION_MS,
     private val inactivityTimeoutMs: Long = DEFAULT_INACTIVITY_TIMEOUT_MS,
@@ -87,9 +87,14 @@ class MissionAudioController(
     var state: MissionAudioState = buildIdleState()
         private set
 
-    fun configure(lowerVolumeEnabled: Boolean, muteButtonEnabled: Boolean): MissionAudioState {
+    fun configure(
+        lowerVolumeEnabled: Boolean,
+        muteButtonEnabled: Boolean,
+        focusVolumeMultiplier: Float = this.focusVolumeMultiplier
+    ): MissionAudioState {
         this.lowerVolumeEnabled = lowerVolumeEnabled
         this.muteButtonEnabled = muteButtonEnabled
+        this.focusVolumeMultiplier = focusVolumeMultiplier.coerceIn(0f, 1f)
         state = state.copy(
             lowerVolumeEnabled = lowerVolumeEnabled,
             muteButtonEnabled = muteButtonEnabled,
@@ -98,10 +103,10 @@ class MissionAudioController(
             } else {
                 state.mode
             },
-            volumeMultiplier = if (!lowerVolumeEnabled && state.mode != MissionAudioMode.MUTED) {
-                1.0f
-            } else {
-                state.volumeMultiplier
+            volumeMultiplier = when {
+                !lowerVolumeEnabled && state.mode != MissionAudioMode.MUTED -> 1.0f
+                state.mode == MissionAudioMode.FOCUS_DUCKED -> this.focusVolumeMultiplier
+                else -> state.volumeMultiplier
             },
             focusRemainingMs = if (!lowerVolumeEnabled) 0L else state.focusRemainingMs,
             escalatedFromIdle = if (!lowerVolumeEnabled) false else state.escalatedFromIdle

@@ -128,7 +128,6 @@ fun SettingsSheet(
     val use24Hour by prefs.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
     val forceSpeaker by prefs.forceSpeakerForAlarms.collectAsStateWithLifecycle(initialValue = true)
     val overrideDndAndSilent by prefs.overrideDndAndSilentMode.collectAsStateWithLifecycle(initialValue = true)
-    val missionMuteButtonEnabled by prefs.missionMuteButtonEnabled.collectAsStateWithLifecycle(initialValue = true)
     val showMiniTimer by prefs.showMiniTimer.collectAsStateWithLifecycle(initialValue = true)
     val autoStartPresets by prefs.autoStartPresets.collectAsStateWithLifecycle(initialValue = true)
 
@@ -459,13 +458,6 @@ fun SettingsSheet(
                             subtitle = "Play alarm sound on top even when Do Not Disturb or Silent mode is active",
                             checked = overrideDndAndSilent,
                             onCheckedChange = { scope.launch { prefs.setOverrideDndAndSilentMode(it) } }
-                        )
-
-                        SettingsSwitchRow(
-                            title = "10-Second Mute Button",
-                            subtitle = "Show an optional 10s mute button during missions with cooldown protection",
-                            checked = missionMuteButtonEnabled,
-                            onCheckedChange = { scope.launch { prefs.setMissionMuteButtonEnabled(it) } }
                         )
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

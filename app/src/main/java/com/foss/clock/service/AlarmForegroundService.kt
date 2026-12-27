@@ -192,11 +192,11 @@ class AlarmForegroundService : Service() {
                 )
             )
 
-            val muteButtonEnabled = container.userPreferences.getMissionMuteButtonEnabledOnce()
             missionAudioController.reset()
             missionAudioController.configure(
                 lowerVolumeEnabled = alarm.lowerVolumeOnTouch,
-                muteButtonEnabled = muteButtonEnabled
+                muteButtonEnabled = false,
+                focusVolumeMultiplier = alarm.lowerVolumeOnTouchPercent.coerceIn(0, 100) / 100f
             )
             displayedVolumeMultiplier = missionAudioController.state.volumeMultiplier
             isVibrationPausedForMute = false
@@ -492,7 +492,10 @@ class AlarmForegroundService : Service() {
         val effective = if (multiplier <= 0.001f) {
             0f
         } else {
-            val minAudible = if (base > 0f && !missionAudioController.state.isMuted) {
+            val minAudible = if (base > 0f &&
+                !missionAudioController.state.isMuted &&
+                missionAudioController.state.volumeMultiplier > 0f
+            ) {
                 0.02f.coerceAtMost(base)
             } else {
                 0f

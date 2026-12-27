@@ -25,7 +25,8 @@ class BackupSerializerTest {
                     wakeUpCheckMinutes = 5,
                     coverPhotoPath = "/data/cover.jpg",
                     customMessage = "Time to move",
-                    lowerVolumeOnTouch = true
+                    lowerVolumeOnTouch = true,
+                    lowerVolumeOnTouchPercent = 25
                 )
             ),
             presets = listOf(
@@ -66,6 +67,7 @@ class BackupSerializerTest {
         assertEquals(true, decoded.prefs.useDynamicColor)
         assertEquals(0, decoded.alarms.first().speakTimeIntervalSeconds)
         assertEquals(false, decoded.alarms.first().lowerVolumeOnTouch)
+        assertEquals(0, decoded.alarms.first().lowerVolumeOnTouchPercent)
     }
 
     @Test

@@ -208,4 +208,37 @@ class MissionAudioControllerTest {
         assertEquals(3, reset.mutesRemaining)
         assertFalse(reset.inMission)
     }
+
+    @Test
+    fun configureFocusVolumeMultiplier_supportsZeroToHundredPercent() {
+        val controller = MissionAudioController()
+        controller.configure(
+            lowerVolumeEnabled = true,
+            muteButtonEnabled = false,
+            focusVolumeMultiplier = 0.0f
+        )
+
+        val mutedOnTouch = controller.onMissionInteraction(nowMs = 1_000L)
+        assertEquals(MissionAudioMode.FOCUS_DUCKED, mutedOnTouch.mode)
+        assertEquals(0.0f, mutedOnTouch.volumeMultiplier, 0.001f)
+        assertFalse(mutedOnTouch.canMute)
+
+        // Updating multiplier while actively ducked updates target volume immediately
+        val updatedHalf = controller.configure(
+            lowerVolumeEnabled = true,
+            muteButtonEnabled = false,
+            focusVolumeMultiplier = 0.5f
+        )
+        assertEquals(0.5f, updatedHalf.volumeMultiplier, 0.001f)
+
+        // Escalation from 0% ramps cleanly up to 100%
+        controller.configure(
+            lowerVolumeEnabled = true,
+            muteButtonEnabled = false,
+            focusVolumeMultiplier = 0.0f
+        )
+        val midRamp = controller.tick(nowMs = 17_500L)
+        assertEquals(MissionAudioMode.ESCALATING, midRamp.mode)
+        assertEquals(0.5f, midRamp.volumeMultiplier, 0.01f)
+    }
 }
