@@ -83,7 +83,7 @@ class AlarmActivity : ComponentActivity() {
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
         if (ev != null && (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE)) {
             val ringing = AlarmForegroundService.ringingState.value
-            if (ringing.isRinging && ringing.missionAudio.lowerVolumeEnabled) {
+            if (ringing.isRinging && ringing.missionAudio.lowerVolumeEnabled && ringing.missionAudio.inMission) {
                 notifyTouchInteraction(ringing.missionAudio.mode)
             }
         }
@@ -599,11 +599,7 @@ internal fun AlarmRingingIdleView(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            if (state.missionAudio.lowerVolumeEnabled || state.missionAudio.isMuted) {
-                MissionAudioStatusBanner(state = state.missionAudio)
-            } else {
-                Spacer(modifier = Modifier.height(24.dp))
-            }
+            Spacer(modifier = Modifier.height(24.dp))
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
