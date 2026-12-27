@@ -67,12 +67,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.foss.clock.BuildConfig
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
 import com.foss.clock.domain.alarm.BundledAlarmSounds
@@ -394,6 +396,16 @@ fun SettingsSheet(
                         ) {
                             Text("Bundled Audio & Artist Credits")
                         }
+
+                        Text(
+                            text = "Falarmy v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                        )
                     }
 
                     SettingsTab.ALARM -> {
