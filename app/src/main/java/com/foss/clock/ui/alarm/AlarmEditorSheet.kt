@@ -48,7 +48,6 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -97,6 +96,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.AlarmEntity
@@ -144,8 +146,18 @@ fun AlarmEditorSheet(
     val soundPreviewPlayer = remember(context) { AlarmSoundPreviewPlayer(context, scope) }
     val previewState by soundPreviewPlayer.state.collectAsStateWithLifecycle()
 
-    DisposableEffect(soundPreviewPlayer) {
-        onDispose { soundPreviewPlayer.stop() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, soundPreviewPlayer) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                soundPreviewPlayer.stop()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            soundPreviewPlayer.stop()
+        }
     }
 
     val startHour24 = initialAlarm?.hour ?: 7
@@ -543,10 +555,6 @@ fun AlarmEditorSheet(
                         haptics.buttonClick()
                         coverPhotoPath = null
                         coverPhotoError = null
-                    },
-                    onPreviewRinging = {
-                        haptics.buttonClick()
-                        showRingingPreview = true
                     }
                 )
 
@@ -650,66 +658,22 @@ fun AlarmEditorSheet(
                     )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                OutlinedButton(
+                    onClick = {
+                        haptics.buttonClick()
+                        soundPreviewPlayer.stop()
+                        showRingingPreview = true
+                    },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    if (previewState.isPlaying) {
-                        Button(
-                            onClick = {
-                                haptics.buttonClick()
-                                soundPreviewPlayer.stop()
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = DestructiveRed,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Stop,
-                                contentDescription = null,
-                                modifier = Modifier.padding(end = 6.dp)
-                            )
-                            Text("Stop (${previewState.rampProgressPercent}%)")
-                        }
-                    } else {
-                        OutlinedButton(
-                            onClick = {
-                                haptics.buttonClick()
-                                soundPreviewPlayer.start(
-                                    ringtoneUri = ringtoneUri,
-                                    volumePercent = volumePercent,
-                                    gradualRampSeconds = gradualRampSeconds,
-                                    vibrate = vibrate,
-                                    forceSpeaker = forceSpeaker
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.padding(end = 6.dp)
-                            )
-                            Text("Sound Preview")
-                        }
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            haptics.buttonClick()
-                            showRingingPreview = true
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Visibility,
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 6.dp)
-                        )
-                        Text("Screen Preview")
-                    }
+                    Icon(
+                        imageVector = Icons.Outlined.Visibility,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .padding(end = 6.dp)
+                    )
+                    Text("Preview Alarm")
                 }
 
                 // Snooze settings
@@ -913,7 +877,8 @@ fun AlarmEditorSheet(
             speakTimeIntervalSeconds = speakTimeIntervalSeconds,
             missionsJson = MissionRunner.encodeMissions(missions.toList()),
             coverPhotoPath = coverPhotoPath,
-            customMessage = customMessage.trim()
+            customMessage = customMessage.trim(),
+            lowerVolumeOnTouch = lowerVolumeOnTouch
         )
         AlarmRingingPreviewDialog(
             alarm = draftAlarm,
@@ -1043,6 +1008,15 @@ private fun AlarmRingingPreviewDialog(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (previewState.isPlaying && alarm.gradualRampSeconds > 0) {
+                                Text(
+                                    text = "${previewState.rampProgressPercent}%",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(end = 4.dp)
+                                )
+                            }
                             IconButton(
                                 onClick = {
                                     haptics.buttonClick()
@@ -1132,6 +1106,20 @@ private fun AlarmRingingPreviewDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            if (previewState.isPlaying && alarm.gradualRampSeconds > 0) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.Black.copy(alpha = 0.55f)
+                                ) {
+                                    Text(
+                                        text = "${previewState.rampProgressPercent}%",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
                             Surface(
                                 shape = CircleShape,
                                 color = Color.Black.copy(alpha = 0.55f)
@@ -1665,8 +1653,7 @@ private fun CoverPhotoMessageCard(
     errorText: String?,
     onCustomMessageChange: (String) -> Unit,
     onPickPhoto: () -> Unit,
-    onRemovePhoto: () -> Unit,
-    onPreviewRinging: () -> Unit
+    onRemovePhoto: () -> Unit
 ) {
     val coverBitmap by produceState<Bitmap?>(initialValue = null, coverPhotoPath) {
         value = withContext(Dispatchers.IO) {
@@ -1797,20 +1784,6 @@ private fun CoverPhotoMessageCard(
             maxLines = 3,
             modifier = Modifier.fillMaxWidth()
         )
-
-        OutlinedButton(
-            onClick = onPreviewRinging,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Visibility,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(18.dp)
-                    .padding(end = 6.dp)
-            )
-            Text("Preview Ringing Screen")
-        }
     }
 }
 
