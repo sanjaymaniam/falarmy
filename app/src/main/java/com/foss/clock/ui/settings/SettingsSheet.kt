@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -54,6 +55,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -126,7 +128,6 @@ fun SettingsSheet(
     val use24Hour by prefs.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
     val forceSpeaker by prefs.forceSpeakerForAlarms.collectAsStateWithLifecycle(initialValue = true)
     val overrideDndAndSilent by prefs.overrideDndAndSilentMode.collectAsStateWithLifecycle(initialValue = true)
-    val lowerVolumeDuringMission by prefs.lowerVolumeDuringMission.collectAsStateWithLifecycle(initialValue = true)
     val missionMuteButtonEnabled by prefs.missionMuteButtonEnabled.collectAsStateWithLifecycle(initialValue = true)
     val showMiniTimer by prefs.showMiniTimer.collectAsStateWithLifecycle(initialValue = true)
     val autoStartPresets by prefs.autoStartPresets.collectAsStateWithLifecycle(initialValue = true)
@@ -189,6 +190,7 @@ fun SettingsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight(0.75f)
                 .padding(bottom = 24.dp)
         ) {
             Row(
@@ -226,13 +228,15 @@ fun SettingsSheet(
                 }
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
+            key(selectedTab) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
                 when (selectedTab) {
                     SettingsTab.GENERAL -> {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -458,13 +462,6 @@ fun SettingsSheet(
                         )
 
                         SettingsSwitchRow(
-                            title = "Lower Volume While Solving",
-                            subtitle = "Quiet alarm during active mission input; restores full volume if idle",
-                            checked = lowerVolumeDuringMission,
-                            onCheckedChange = { scope.launch { prefs.setLowerVolumeDuringMission(it) } }
-                        )
-
-                        SettingsSwitchRow(
                             title = "10-Second Mute Button",
                             subtitle = "Show an optional 10s mute button during missions with cooldown protection",
                             checked = missionMuteButtonEnabled,
@@ -542,7 +539,8 @@ fun SettingsSheet(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
             }
         }
     }

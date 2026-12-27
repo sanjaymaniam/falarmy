@@ -73,6 +73,8 @@ class AlarmForegroundService : Service() {
     private val missionAudioController = MissionAudioController()
     private var rampJob: Job? = null
     private var missionAudioTickerJob: Job? = null
+    private var volumeFadeJob: Job? = null
+    private var displayedVolumeMultiplier: Float = 1.0f
     private var ttsJob: Job? = null
     private var tts: TextToSpeech? = null
     private var ttsReady: Boolean = false
@@ -190,13 +192,13 @@ class AlarmForegroundService : Service() {
                 )
             )
 
-            val lowerVolumeDuringMission = container.userPreferences.getLowerVolumeDuringMissionOnce()
             val muteButtonEnabled = container.userPreferences.getMissionMuteButtonEnabledOnce()
             missionAudioController.reset()
             missionAudioController.configure(
-                lowerVolumeEnabled = lowerVolumeDuringMission,
+                lowerVolumeEnabled = alarm.lowerVolumeOnTouch,
                 muteButtonEnabled = muteButtonEnabled
             )
+            displayedVolumeMultiplier = missionAudioController.state.volumeMultiplier
             isVibrationPausedForMute = false
             isTtsSpeaking = false
             shouldVibrateForCurrentAlarm = playbackPolicy.vibrate
@@ -453,18 +455,49 @@ class AlarmForegroundService : Service() {
                 startVibration()
             }
         }
-        applyEffectiveVolume()
+        animateVolumeMultiplierTo(missionState.volumeMultiplier)
+    }
+
+    private fun animateVolumeMultiplierTo(target: Float) {
+        val clampedTarget = target.coerceIn(0f, 1f)
+        val start = displayedVolumeMultiplier
+        val delta = clampedTarget - start
+        if (kotlin.math.abs(delta) < 0.005f) {
+            displayedVolumeMultiplier = clampedTarget
+            applyEffectiveVolume()
+            return
+        }
+        volumeFadeJob?.cancel()
+        // Smooth, natural fade down (~300ms) and gentle fade up (~350ms per step or tracked ramp)
+        val durationMs = if (clampedTarget < start) 300L else 350L
+        volumeFadeJob = serviceScope.launch {
+            val startTime = SystemClock.elapsedRealtime()
+            while (isActive) {
+                val elapsed = SystemClock.elapsedRealtime() - startTime
+                val t = (elapsed.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                // Smooth ease-out curve avoids abrupt audio jumps
+                val eased = 1f - (1f - t) * (1f - t)
+                displayedVolumeMultiplier = start + delta * eased
+                applyEffectiveVolume()
+                if (t >= 1f) break
+                delay(25L)
+            }
+        }
     }
 
     private fun applyEffectiveVolume() {
         val player = mediaPlayer ?: return
-        val missionState = missionAudioController.state
-        val effective = if (missionState.isMuted) {
+        val base = currentPlayerVolume.coerceIn(0f, 1f)
+        val multiplier = displayedVolumeMultiplier.coerceIn(0f, 1f)
+        val effective = if (multiplier <= 0.001f) {
             0f
         } else {
-            val base = currentPlayerVolume.coerceIn(0f, 1f)
-            val minAudible = if (base > 0f) 0.02f.coerceAtMost(base) else 0f
-            val missionAdjusted = (base * missionState.volumeMultiplier).coerceAtLeast(minAudible)
+            val minAudible = if (base > 0f && !missionAudioController.state.isMuted) {
+                0.02f.coerceAtMost(base)
+            } else {
+                0f
+            }
+            val missionAdjusted = (base * multiplier).coerceAtLeast(minAudible)
             if (isTtsSpeaking) {
                 val ttsDucked = (base * 0.15f).coerceAtMost(0.15f)
                 missionAdjusted.coerceAtMost(ttsDucked)
@@ -480,6 +513,9 @@ class AlarmForegroundService : Service() {
         rampJob = null
         missionAudioTickerJob?.cancel()
         missionAudioTickerJob = null
+        volumeFadeJob?.cancel()
+        volumeFadeJob = null
+        displayedVolumeMultiplier = 1.0f
         missionAudioController.reset()
         isVibrationPausedForMute = false
         isTtsSpeaking = false

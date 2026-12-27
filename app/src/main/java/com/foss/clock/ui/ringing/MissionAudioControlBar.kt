@@ -162,8 +162,10 @@ fun MissionAudioStatusBanner(
     val showBanner = state.isMuted || state.lowerVolumeEnabled
     if (!showBanner) return
 
+    val isFocusDucked = !state.isMuted && state.mode == MissionAudioMode.FOCUS_DUCKED
     val isEscalated = !state.isMuted &&
         (state.mode == MissionAudioMode.ESCALATING || state.escalatedFromIdle)
+    val showCountdown = state.isMuted || isFocusDucked
 
     val containerColor by animateColorAsState(
         targetValue = when {
@@ -193,10 +195,14 @@ fun MissionAudioStatusBanner(
         label = "audio_banner_text"
     )
 
-    val muteProgress by animateFloatAsState(
-        targetValue = state.muteProgress,
-        animationSpec = tween(100),
-        label = "mute_progress"
+    val bannerProgress by animateFloatAsState(
+        targetValue = when {
+            state.isMuted -> state.muteProgress
+            isFocusDucked -> state.focusProgress
+            else -> 0f
+        },
+        animationSpec = tween(120),
+        label = "audio_banner_progress"
     )
 
     Column(
@@ -219,8 +225,8 @@ fun MissionAudioStatusBanner(
                 Icon(
                     imageVector = when {
                         state.isMuted -> Icons.AutoMirrored.Outlined.VolumeOff
-                        isEscalated -> Icons.AutoMirrored.Outlined.VolumeUp
-                        else -> Icons.AutoMirrored.Outlined.VolumeDown
+                        isFocusDucked -> Icons.AutoMirrored.Outlined.VolumeDown
+                        else -> Icons.AutoMirrored.Outlined.VolumeUp
                     },
                     contentDescription = null,
                     tint = accentColor,
@@ -229,8 +235,9 @@ fun MissionAudioStatusBanner(
                 Text(
                     text = when {
                         state.isMuted -> "Muted to help you focus"
-                        isEscalated -> "Full volume - interact to lower"
-                        else -> "Volume lowered while solving"
+                        isEscalated -> "Full volume - tap screen to lower"
+                        isFocusDucked -> "Volume low - tap screen to keep down"
+                        else -> "Tap screen to keep volume low"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
@@ -238,9 +245,14 @@ fun MissionAudioStatusBanner(
                 )
             }
 
-            if (state.isMuted) {
+            if (showCountdown) {
+                val secondsLeft = if (state.isMuted) {
+                    state.muteRemainingSeconds
+                } else {
+                    state.focusRemainingSeconds
+                }
                 Text(
-                    text = "${state.muteRemainingSeconds}s",
+                    text = "${secondsLeft}s",
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFeatureSettings = "tnum"
                     ),
@@ -250,9 +262,9 @@ fun MissionAudioStatusBanner(
             }
         }
 
-        if (state.isMuted) {
+        if (showCountdown) {
             LinearProgressIndicator(
-                progress = { muteProgress },
+                progress = { bannerProgress },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(4.dp)

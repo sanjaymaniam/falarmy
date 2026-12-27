@@ -14,6 +14,8 @@ data class MissionAudioState(
     val muteDurationMs: Long = MissionAudioController.DEFAULT_MUTE_DURATION_MS,
     val cooldownRemainingMs: Long = 0L,
     val cooldownDurationMs: Long = MissionAudioController.DEFAULT_COOLDOWN_DURATION_MS,
+    val focusRemainingMs: Long = 0L,
+    val focusDurationMs: Long = MissionAudioController.DEFAULT_INACTIVITY_TIMEOUT_MS,
     val mutesUsed: Int = 0,
     val maxMutes: Int = MissionAudioController.DEFAULT_MAX_MUTES,
     val lowerVolumeEnabled: Boolean = true,
@@ -44,6 +46,16 @@ data class MissionAudioState(
 
     val cooldownRemainingSeconds: Int
         get() = if (cooldownRemainingMs <= 0L) 0 else ((cooldownRemainingMs + 999L) / 1000L).toInt()
+
+    val focusProgress: Float
+        get() = if (mode == MissionAudioMode.FOCUS_DUCKED && focusDurationMs > 0L) {
+            (focusRemainingMs.toFloat() / focusDurationMs.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+
+    val focusRemainingSeconds: Int
+        get() = if (focusRemainingMs <= 0L) 0 else ((focusRemainingMs + 999L) / 1000L).toInt()
 }
 
 /**
@@ -91,6 +103,7 @@ class MissionAudioController(
             } else {
                 state.volumeMultiplier
             },
+            focusRemainingMs = if (!lowerVolumeEnabled) 0L else state.focusRemainingMs,
             escalatedFromIdle = if (!lowerVolumeEnabled) false else state.escalatedFromIdle
         )
         return state
@@ -126,6 +139,7 @@ class MissionAudioController(
                 mode = MissionAudioMode.FOCUS_DUCKED,
                 volumeMultiplier = focusVolumeMultiplier,
                 cooldownRemainingMs = cooldownRemaining,
+                focusRemainingMs = inactivityTimeoutMs,
                 inMission = true,
                 escalatedFromIdle = false
             )
@@ -134,6 +148,7 @@ class MissionAudioController(
                 mode = MissionAudioMode.FULL_VOLUME,
                 volumeMultiplier = 1.0f,
                 cooldownRemainingMs = cooldownRemaining,
+                focusRemainingMs = 0L,
                 inMission = true,
                 escalatedFromIdle = false
             )
@@ -155,6 +170,7 @@ class MissionAudioController(
             volumeMultiplier = 0.0f,
             muteRemainingMs = muteDurationMs,
             cooldownRemainingMs = 0L,
+            focusRemainingMs = 0L,
             mutesUsed = mutesUsed,
             escalatedFromIdle = false
         )
@@ -176,6 +192,7 @@ class MissionAudioController(
                 volumeMultiplier = focusVolumeMultiplier,
                 muteRemainingMs = 0L,
                 cooldownRemainingMs = cooldownDurationMs,
+                focusRemainingMs = inactivityTimeoutMs,
                 escalatedFromIdle = false
             )
         } else {
@@ -184,6 +201,7 @@ class MissionAudioController(
                 volumeMultiplier = 1.0f,
                 muteRemainingMs = 0L,
                 cooldownRemainingMs = cooldownDurationMs,
+                focusRemainingMs = 0L,
                 escalatedFromIdle = false
             )
         }
@@ -214,6 +232,7 @@ class MissionAudioController(
                     volumeMultiplier = 1.0f,
                     muteRemainingMs = 0L,
                     cooldownRemainingMs = cooldownRemaining,
+                    focusRemainingMs = 0L,
                     escalatedFromIdle = lowerVolumeEnabled
                 )
                 return state
@@ -226,6 +245,7 @@ class MissionAudioController(
                     volumeMultiplier = 1.0f,
                     muteRemainingMs = 0L,
                     cooldownRemainingMs = cooldownRemaining,
+                    focusRemainingMs = 0L,
                     escalatedFromIdle = false
                 )
                 return state
@@ -241,6 +261,7 @@ class MissionAudioController(
                 volumeMultiplier = 1.0f,
                 muteRemainingMs = 0L,
                 cooldownRemainingMs = cooldownRemaining,
+                focusRemainingMs = 0L,
                 escalatedFromIdle = false
             )
             return state
@@ -252,6 +273,7 @@ class MissionAudioController(
                 volumeMultiplier = 1.0f,
                 muteRemainingMs = 0L,
                 cooldownRemainingMs = cooldownRemaining,
+                focusRemainingMs = 0L,
                 escalatedFromIdle = true
             )
             return state
@@ -264,6 +286,7 @@ class MissionAudioController(
                 volumeMultiplier = focusVolumeMultiplier,
                 muteRemainingMs = 0L,
                 cooldownRemainingMs = cooldownRemaining,
+                focusRemainingMs = (inactivityTimeoutMs - idleMs).coerceAtLeast(0L),
                 escalatedFromIdle = false
             )
             escalationRampMs > 0L && idleMs < inactivityTimeoutMs + escalationRampMs -> {
@@ -275,6 +298,7 @@ class MissionAudioController(
                     volumeMultiplier = multiplier,
                     muteRemainingMs = 0L,
                     cooldownRemainingMs = cooldownRemaining,
+                    focusRemainingMs = 0L,
                     escalatedFromIdle = true
                 )
             }
@@ -283,6 +307,7 @@ class MissionAudioController(
                 volumeMultiplier = 1.0f,
                 muteRemainingMs = 0L,
                 cooldownRemainingMs = cooldownRemaining,
+                focusRemainingMs = 0L,
                 escalatedFromIdle = true
             )
         }
@@ -296,6 +321,8 @@ class MissionAudioController(
         muteDurationMs = muteDurationMs,
         cooldownRemainingMs = 0L,
         cooldownDurationMs = cooldownDurationMs,
+        focusRemainingMs = 0L,
+        focusDurationMs = inactivityTimeoutMs,
         mutesUsed = 0,
         maxMutes = maxMutes,
         lowerVolumeEnabled = lowerVolumeEnabled,

@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TimerPresetEntity::class,
         ActiveTimerEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class ClockDatabase : RoomDatabase() {
@@ -42,13 +42,21 @@ abstract class ClockDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE alarms ADD COLUMN lowerVolumeOnTouch INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
         fun create(deviceProtectedContext: Context): ClockDatabase =
             Room.databaseBuilder(
                 deviceProtectedContext,
                 ClockDatabase::class.java,
                 DB_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

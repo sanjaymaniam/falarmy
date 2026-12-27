@@ -28,7 +28,8 @@ data class BackupAlarm(
     val speakTimeIntervalSeconds: Int = 0,
     val missionsJson: String = "[]",
     val coverPhotoPath: String? = null,
-    val customMessage: String = ""
+    val customMessage: String = "",
+    val lowerVolumeOnTouch: Boolean = false
 )
 
 @Serializable
@@ -90,7 +91,8 @@ class BackupManager(
                 speakTimeIntervalSeconds = a.speakTimeIntervalSeconds,
                 missionsJson = a.missionsJson,
                 coverPhotoPath = a.coverPhotoPath,
-                customMessage = a.customMessage
+                customMessage = a.customMessage,
+                lowerVolumeOnTouch = a.lowerVolumeOnTouch
             )
         }
         val presets = database.timerDao().observePresets().first().map { p ->
@@ -133,7 +135,8 @@ class BackupManager(
                 speakTimeIntervalSeconds = b.speakTimeIntervalSeconds.coerceAtLeast(0),
                 missionsJson = b.missionsJson,
                 coverPhotoPath = b.coverPhotoPath,
-                customMessage = b.customMessage
+                customMessage = b.customMessage,
+                lowerVolumeOnTouch = b.lowerVolumeOnTouch
             )
             val id = alarmDao.upsert(entity)
             importedAlarms.add(entity.copy(id = id))

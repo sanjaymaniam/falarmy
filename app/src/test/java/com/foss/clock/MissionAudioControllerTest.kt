@@ -30,6 +30,8 @@ class MissionAudioControllerTest {
         assertTrue(state.inMission)
         assertEquals(MissionAudioMode.FOCUS_DUCKED, state.mode)
         assertEquals(0.30f, state.volumeMultiplier, 0.001f)
+        assertEquals(15, state.focusRemainingSeconds)
+        assertEquals(1.0f, state.focusProgress, 0.001f)
         assertFalse(state.escalatedFromIdle)
         assertTrue(state.canMute)
     }
@@ -38,6 +40,12 @@ class MissionAudioControllerTest {
     fun inactivity_escalatesSmoothlyBackToFullVolumeAndInteractionRecovers() {
         val controller = MissionAudioController()
         controller.onMissionInteraction(nowMs = 1_000L)
+
+        // Halfway through 15s focus window
+        val midDucked = controller.tick(nowMs = 8_500L)
+        assertEquals(MissionAudioMode.FOCUS_DUCKED, midDucked.mode)
+        assertEquals(8, midDucked.focusRemainingSeconds)
+        assertEquals(0.5f, midDucked.focusProgress, 0.01f)
 
         // Still within 15s focus window
         val stillDucked = controller.tick(nowMs = 15_999L)
@@ -48,6 +56,8 @@ class MissionAudioControllerTest {
         val escalating = controller.tick(nowMs = 17_500L)
         assertEquals(MissionAudioMode.ESCALATING, escalating.mode)
         assertEquals(0.65f, escalating.volumeMultiplier, 0.01f)
+        assertEquals(0, escalating.focusRemainingSeconds)
+        assertEquals(0.0f, escalating.focusProgress, 0.001f)
         assertTrue(escalating.escalatedFromIdle)
 
         // Past 15s + 3s => full volume
@@ -168,6 +178,7 @@ class MissionAudioControllerTest {
         val interacted = controller.onMissionInteraction(nowMs = 1_000L)
         assertEquals(MissionAudioMode.FULL_VOLUME, interacted.mode)
         assertEquals(1.0f, interacted.volumeMultiplier, 0.001f)
+        assertEquals(0, interacted.focusRemainingSeconds)
         assertFalse(interacted.canMute)
 
         val muteAttempt = controller.requestMute(nowMs = 2_000L)

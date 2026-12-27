@@ -22,5 +22,6 @@ data class AlarmEntity(
     val speakTimeIntervalSeconds: Int = 0, // 0 = disabled
     val missionsJson: String = "[]", // Serialized List<MissionConfig>
     val coverPhotoPath: String? = null, // Device-protected path to JPEG cover photo
-    val customMessage: String = "" // Optional message shown on ringing screen
+    val customMessage: String = "", // Optional message shown on ringing screen
+    val lowerVolumeOnTouch: Boolean = false // Keep volume low while screen is touched every 15s
 )
