@@ -44,6 +44,9 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -102,16 +105,20 @@ import com.foss.clock.data.media.CustomMediaStore
 import com.foss.clock.domain.alarm.AlarmSoundPreviewPlayer
 import com.foss.clock.domain.alarm.BundledAlarmSounds
 import com.foss.clock.domain.alarm.NextAlarmCalculator
+import com.foss.clock.domain.alarm.SoundPreviewState
 import com.foss.clock.domain.mission.Difficulty
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.MissionRunner
+import com.foss.clock.service.RingingState
 import com.foss.clock.ui.common.TwoDigitFieldLogic
 import com.foss.clock.ui.common.rememberTwoDigitFieldState
+import com.foss.clock.ui.ringing.AlarmRingingIdleView
 import com.foss.clock.ui.ringing.MathMissionScreen
 import com.foss.clock.ui.ringing.NfcMissionScreen
 import com.foss.clock.ui.ringing.StepMissionScreen
 import com.foss.clock.ui.theme.DestructiveRed
 import com.foss.clock.ui.theme.PixelHaptics
+import java.time.LocalTime
 import java.time.ZonedDateTime
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -187,6 +194,7 @@ fun AlarmEditorSheet(
     var volumePercent by remember { mutableIntStateOf(initialAlarm?.volumePercent ?: 85) }
     var gradualRampSeconds by remember { mutableIntStateOf(initialAlarm?.gradualRampSeconds ?: 30) }
     var vibrate by remember { mutableStateOf(initialAlarm?.vibrate ?: true) }
+    var lowerVolumeOnTouch by remember { mutableStateOf(initialAlarm?.lowerVolumeOnTouch ?: false) }
     var snoozeMinutes by remember { mutableIntStateOf(initialAlarm?.snoozeMinutes ?: 5) }
     var maxSnoozeCount by remember { mutableIntStateOf(initialAlarm?.maxSnoozeCount ?: 0) }
     var wakeUpCheckMinutes by remember { mutableStateOf(initialAlarm?.wakeUpCheckMinutes) }
@@ -194,6 +202,7 @@ fun AlarmEditorSheet(
     var showNfcRegister by remember { mutableStateOf(false) }
     var editingNfcIndex by remember { mutableStateOf<Int?>(null) }
     var previewMission by remember { mutableStateOf<MissionConfig?>(null) }
+    var showRingingPreview by remember { mutableStateOf(false) }
     var showSoundPicker by remember { mutableStateOf(false) }
 
     val missions = remember {
@@ -325,7 +334,8 @@ fun AlarmEditorSheet(
                                 speakTimeIntervalSeconds = speakTimeIntervalSeconds,
                                 missionsJson = MissionRunner.encodeMissions(missions.toList()),
                                 coverPhotoPath = coverPhotoPath,
-                                customMessage = customMessage.trim()
+                                customMessage = customMessage.trim(),
+                                lowerVolumeOnTouch = lowerVolumeOnTouch
                             )
                             onSave(entity)
                         }
@@ -533,6 +543,10 @@ fun AlarmEditorSheet(
                         haptics.buttonClick()
                         coverPhotoPath = null
                         coverPhotoError = null
+                    },
+                    onPreviewRinging = {
+                        haptics.buttonClick()
+                        showRingingPreview = true
                     }
                 )
 
@@ -607,45 +621,94 @@ fun AlarmEditorSheet(
                     Switch(checked = vibrate, onCheckedChange = { vibrate = it })
                 }
 
-                if (previewState.isPlaying) {
-                    Button(
-                        onClick = {
-                            haptics.buttonClick()
-                            soundPreviewPlayer.stop()
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = DestructiveRed,
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Stop,
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 6.dp)
+                        Text(
+                            text = "Lower Volume on Touch",
+                            color = MaterialTheme.colorScheme.onBackground
                         )
-                        Text("Stop Preview (${previewState.rampProgressPercent}%)")
+                        Text(
+                            text = "Keep volume low while the screen is touched every 15s",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                } else {
+                    Switch(
+                        checked = lowerVolumeOnTouch,
+                        onCheckedChange = {
+                            haptics.buttonClick()
+                            lowerVolumeOnTouch = it
+                        }
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (previewState.isPlaying) {
+                        Button(
+                            onClick = {
+                                haptics.buttonClick()
+                                soundPreviewPlayer.stop()
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = DestructiveRed,
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Stop,
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                            Text("Stop (${previewState.rampProgressPercent}%)")
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = {
+                                haptics.buttonClick()
+                                soundPreviewPlayer.start(
+                                    ringtoneUri = ringtoneUri,
+                                    volumePercent = volumePercent,
+                                    gradualRampSeconds = gradualRampSeconds,
+                                    vibrate = vibrate,
+                                    forceSpeaker = forceSpeaker
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                            Text("Sound Preview")
+                        }
+                    }
+
                     OutlinedButton(
                         onClick = {
                             haptics.buttonClick()
-                            soundPreviewPlayer.start(
-                                ringtoneUri = ringtoneUri,
-                                volumePercent = volumePercent,
-                                gradualRampSeconds = gradualRampSeconds,
-                                vibrate = vibrate,
-                                forceSpeaker = forceSpeaker
-                            )
+                            showRingingPreview = true
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.weight(1f)
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.PlayArrow,
+                            imageVector = Icons.Outlined.Visibility,
                             contentDescription = null,
                             modifier = Modifier.padding(end = 6.dp)
                         )
-                        Text("Sound Preview")
+                        Text("Screen Preview")
                     }
                 }
 
@@ -830,6 +893,51 @@ fun AlarmEditorSheet(
         )
     }
 
+    if (showRingingPreview) {
+        val previewHour = resolveHour24(hourText, use24Hour, isPm)
+        val previewMinute = (minuteText.toIntOrNull() ?: 0).coerceIn(0, 59)
+        val draftAlarm = AlarmEntity(
+            id = initialAlarm?.id ?: 0L,
+            hour = previewHour,
+            minute = previewMinute,
+            repeatDaysBitmask = repeatMask,
+            isEnabled = true,
+            label = label.trim(),
+            ringtoneUri = ringtoneUri,
+            volumePercent = volumePercent,
+            gradualRampSeconds = gradualRampSeconds,
+            vibrate = vibrate,
+            snoozeMinutes = snoozeMinutes,
+            maxSnoozeCount = maxSnoozeCount,
+            wakeUpCheckMinutes = wakeUpCheckMinutes,
+            speakTimeIntervalSeconds = speakTimeIntervalSeconds,
+            missionsJson = MissionRunner.encodeMissions(missions.toList()),
+            coverPhotoPath = coverPhotoPath,
+            customMessage = customMessage.trim()
+        )
+        AlarmRingingPreviewDialog(
+            alarm = draftAlarm,
+            missions = missions.toList(),
+            use24Hour = use24Hour,
+            previewState = previewState,
+            haptics = haptics,
+            onStartSound = {
+                soundPreviewPlayer.start(
+                    ringtoneUri = ringtoneUri,
+                    volumePercent = volumePercent,
+                    gradualRampSeconds = gradualRampSeconds,
+                    vibrate = vibrate,
+                    forceSpeaker = forceSpeaker
+                )
+            },
+            onStopSound = { soundPreviewPlayer.stop() },
+            onDismiss = {
+                soundPreviewPlayer.stop()
+                showRingingPreview = false
+            }
+        )
+    }
+
     if (showSoundPicker) {
         AlarmSoundPickerDialog(
             initialUri = ringtoneUri,
@@ -882,6 +990,202 @@ fun AlarmEditorSheet(
                 showSoundPicker = false
             }
         )
+    }
+}
+
+@Composable
+private fun AlarmRingingPreviewDialog(
+    alarm: AlarmEntity,
+    missions: List<MissionConfig>,
+    use24Hour: Boolean,
+    previewState: SoundPreviewState,
+    haptics: PixelHaptics,
+    onStartSound: () -> Unit,
+    onStopSound: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var activeMissionIndex by remember { mutableStateOf<Int?>(null) }
+
+    LaunchedEffect(Unit) {
+        onStartSound()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { onStopSound() }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            val currentMissionIndex = activeMissionIndex
+            if (currentMissionIndex != null && currentMissionIndex in missions.indices) {
+                val mission = missions[currentMissionIndex]
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .systemBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Preview · Mission ${currentMissionIndex + 1} of ${missions.size}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = {
+                                    haptics.buttonClick()
+                                    if (previewState.isPlaying) onStopSound() else onStartSound()
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = if (previewState.isPlaying) Icons.Outlined.VolumeUp else Icons.Outlined.VolumeOff,
+                                    contentDescription = if (previewState.isPlaying) "Mute preview" else "Play preview sound",
+                                    tint = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
+                            TextButton(onClick = onDismiss) {
+                                Text("Close")
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(modifier = Modifier.weight(1f)) {
+                        val advanceOrClose = {
+                            val nextIndex = currentMissionIndex + 1
+                            if (nextIndex < missions.size) {
+                                activeMissionIndex = nextIndex
+                            } else {
+                                onDismiss()
+                            }
+                        }
+                        when (mission) {
+                            is MissionConfig.Math -> MathMissionScreen(
+                                config = mission,
+                                haptics = haptics,
+                                onInteraction = {},
+                                onMissionComplete = advanceOrClose
+                            )
+                            is MissionConfig.StepCount -> StepMissionScreen(
+                                config = mission,
+                                haptics = haptics,
+                                onInteraction = {},
+                                onMissionComplete = advanceOrClose
+                            )
+                            is MissionConfig.Nfc -> NfcMissionScreen(
+                                config = mission,
+                                haptics = haptics,
+                                onInteraction = {},
+                                onMissionComplete = advanceOrClose
+                            )
+                        }
+                    }
+                }
+            } else {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    AlarmRingingIdleView(
+                        state = RingingState(
+                            isRinging = true,
+                            alarm = alarm,
+                            missions = missions,
+                            activeMissionIndex = 0,
+                            snoozeCount = 0
+                        ),
+                        use24Hour = use24Hour,
+                        hasMissions = missions.isNotEmpty(),
+                        displayTimeOverride = LocalTime.of(alarm.hour, alarm.minute),
+                        onSnooze = {
+                            haptics.buttonClick()
+                            onDismiss()
+                        },
+                        onPrimaryAction = {
+                            haptics.buttonClick()
+                            if (missions.isNotEmpty()) {
+                                activeMissionIndex = 0
+                            } else {
+                                onDismiss()
+                            }
+                        }
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .systemBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color.Black.copy(alpha = 0.55f)
+                        ) {
+                            Text(
+                                text = if (previewState.isPlaying) {
+                                    "Preview · ${previewState.rampProgressPercent}%"
+                                } else {
+                                    "Preview · Muted"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            )
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.Black.copy(alpha = 0.55f)
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        haptics.buttonClick()
+                                        if (previewState.isPlaying) onStopSound() else onStartSound()
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = if (previewState.isPlaying) Icons.Outlined.VolumeUp else Icons.Outlined.VolumeOff,
+                                        contentDescription = if (previewState.isPlaying) "Mute preview" else "Play preview sound",
+                                        tint = Color.White
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.Black.copy(alpha = 0.55f)
+                            ) {
+                                IconButton(onClick = {
+                                    haptics.buttonClick()
+                                    onDismiss()
+                                }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = "Close preview",
+                                        tint = Color.White
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1378,7 +1682,8 @@ private fun CoverPhotoMessageCard(
     errorText: String?,
     onCustomMessageChange: (String) -> Unit,
     onPickPhoto: () -> Unit,
-    onRemovePhoto: () -> Unit
+    onRemovePhoto: () -> Unit,
+    onPreviewRinging: () -> Unit
 ) {
     val coverBitmap by produceState<Bitmap?>(initialValue = null, coverPhotoPath) {
         value = withContext(Dispatchers.IO) {
@@ -1509,6 +1814,20 @@ private fun CoverPhotoMessageCard(
             maxLines = 3,
             modifier = Modifier.fillMaxWidth()
         )
+
+        OutlinedButton(
+            onClick = onPreviewRinging,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Visibility,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(18.dp)
+                    .padding(end = 6.dp)
+            )
+            Text("Preview Ringing Screen")
+        }
     }
 }
 

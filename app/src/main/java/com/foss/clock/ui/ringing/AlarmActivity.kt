@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -76,6 +77,30 @@ import kotlinx.coroutines.withContext
  * Intercepts hardware volume keys so alarms cannot be silenced accidentally.
  */
 class AlarmActivity : ComponentActivity() {
+
+    private var lastTouchInteractionSentAt: Long = 0L
+
+    override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
+        if (ev != null && (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE)) {
+            val ringing = AlarmForegroundService.ringingState.value
+            if (ringing.isRinging && ringing.missionAudio.lowerVolumeEnabled) {
+                notifyTouchInteraction(ringing.missionAudio.mode)
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun notifyTouchInteraction(currentMode: MissionAudioMode) {
+        val now = SystemClock.elapsedRealtime()
+        val mustSendImmediately = currentMode != MissionAudioMode.FOCUS_DUCKED
+        if (mustSendImmediately || now - lastTouchInteractionSentAt >= 400L) {
+            lastTouchInteractionSentAt = now
+            AlarmForegroundService.sendAction(
+                this,
+                AlarmForegroundService.ACTION_MISSION_INTERACTION
+            )
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -397,7 +422,9 @@ private fun AlarmRingingRoot(
             onPrimaryAction = {
                 if (hasMissions) {
                     haptics.buttonClick()
-                    onInteraction()
+                    if (state.missionAudio.lowerVolumeEnabled) {
+                        onInteraction()
+                    }
                     inMissionFlow = true
                 } else {
                     onDismiss()
@@ -502,18 +529,23 @@ private fun AlarmRingingRoot(
 }
 
 @Composable
-private fun AlarmRingingIdleView(
+internal fun AlarmRingingIdleView(
     state: RingingState,
     use24Hour: Boolean,
     hasMissions: Boolean,
     onSnooze: () -> Unit,
-    onPrimaryAction: () -> Unit
+    onPrimaryAction: () -> Unit,
+    displayTimeOverride: LocalTime? = null
 ) {
-    var currentTime by remember { mutableStateOf(LocalTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            currentTime = LocalTime.now()
-            delay(1_000L)
+    var currentTime by remember { mutableStateOf(displayTimeOverride ?: LocalTime.now()) }
+    LaunchedEffect(displayTimeOverride) {
+        if (displayTimeOverride != null) {
+            currentTime = displayTimeOverride
+        } else {
+            while (true) {
+                currentTime = LocalTime.now()
+                delay(1_000L)
+            }
         }
     }
 
@@ -567,7 +599,11 @@ private fun AlarmRingingIdleView(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
+            if (state.missionAudio.lowerVolumeEnabled || state.missionAudio.isMuted) {
+                MissionAudioStatusBanner(state = state.missionAudio)
+            } else {
+                Spacer(modifier = Modifier.height(24.dp))
+            }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
