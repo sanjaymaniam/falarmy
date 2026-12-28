@@ -1,0 +1,6 @@
+What's new in v0.1.4:
+- Added full-screen alarm ringing preview with custom image and tune via a unified Preview Alarm button
+- Added per-alarm lower volume on touch during missions with a 0-100% slider, smooth fade, and 15s countdown (mute button removed)
+- Added app version display in the General settings tab
+- Wired delete and cancel-when-disabled handling in the alarm editor
+- Simplified alarm editor tabs (Schedule, Missions, Style) and generalized NFC setup copy
