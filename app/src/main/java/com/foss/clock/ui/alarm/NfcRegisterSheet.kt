@@ -139,7 +139,7 @@ fun NfcRegisterSheet(
                 Column(modifier = Modifier.padding(start = 12.dp)) {
                     Text(
                         text = if (NfcMatcher.isNfcAvailable(context)) {
-                            "Hold an NFC tag to the back of your Pixel"
+                            "Hold an NFC tag to the back of your phone (screen unlocked)"
                         } else {
                             "NFC hardware unavailable on this device"
                         },
@@ -192,7 +192,7 @@ fun NfcRegisterSheet(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Pixel NFC Settings (Require device unlock)")
+                Text("NFC Settings (Require device unlock)")
             }
 
             Spacer(modifier = Modifier.height(4.dp))

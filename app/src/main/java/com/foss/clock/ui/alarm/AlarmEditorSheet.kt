@@ -155,8 +155,8 @@ private val DAY_FULL_NAMES = listOf(
 
 private enum class AlarmEditorTab(val label: String) {
     Schedule("Schedule"),
-    Style("Style"),
-    Missions("Missions")
+    Missions("Missions"),
+    Style("Style")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -472,7 +472,6 @@ fun AlarmEditorSheet(
                     // Segmented 3-tab bar below the pinned time hero
                     AlarmEditorTabBar(
                         selectedTab = selectedTab,
-                        missionCount = missions.size,
                         onSelectTab = { tab ->
                             haptics.buttonClick()
                             selectedTab = tab
@@ -1707,7 +1706,6 @@ private fun MissionConfigRow(
 @Composable
 private fun AlarmEditorTabBar(
     selectedTab: AlarmEditorTab,
-    missionCount: Int,
     onSelectTab: (AlarmEditorTab) -> Unit
 ) {
     Row(
@@ -1720,11 +1718,6 @@ private fun AlarmEditorTabBar(
     ) {
         AlarmEditorTab.entries.forEach { tab ->
             val isSelected = selectedTab == tab
-            val tabTitle = if (tab == AlarmEditorTab.Missions && missionCount > 0) {
-                "${tab.label} $missionCount"
-            } else {
-                tab.label
-            }
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -1742,7 +1735,7 @@ private fun AlarmEditorTabBar(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = tabTitle,
+                    text = tab.label,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
@@ -1852,24 +1845,13 @@ private fun AlarmTimeClockCard(
             }
         }
 
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = timeUntilText,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = "Tap to type · Drag up or down to adjust",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                textAlign = TextAlign.Center
-            )
-        }
+        Text(
+            text = timeUntilText,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

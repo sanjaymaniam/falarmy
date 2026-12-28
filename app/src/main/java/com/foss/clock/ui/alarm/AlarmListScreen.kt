@@ -355,7 +355,20 @@ fun AlarmListScreen(
                 scope.launch {
                     val id = alarmDao.upsert(saved)
                     val resolved = if (saved.id == 0L) saved.copy(id = id) else saved
-                    container.alarmScheduler.schedule(resolved)
+                    if (resolved.isEnabled) {
+                        container.alarmScheduler.schedule(resolved)
+                    } else {
+                        container.alarmScheduler.cancel(resolved.id)
+                    }
+                }
+            },
+            onDelete = editingAlarm?.let { existing ->
+                { toDelete ->
+                    showEditor = false
+                    scope.launch {
+                        container.alarmScheduler.cancel(toDelete.id)
+                        alarmDao.delete(toDelete)
+                    }
                 }
             }
         )
