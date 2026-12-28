@@ -179,8 +179,9 @@ fun TimerActiveScreen(
                         Text(
                             text = TimerEngine.formatDuration(remainingMillis),
                             style = TextStyle(
-                                fontSize = 54.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 58.sp,
+                                fontWeight = FontWeight.ExtraLight,
+                                letterSpacing = (-1.8).sp,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 fontFeatureSettings = "tnum"
                             )

@@ -9,8 +9,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,12 +31,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,10 +57,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -59,16 +78,26 @@ import com.foss.clock.ui.alarm.AlarmListScreen
 import com.foss.clock.ui.ringing.AlarmActivity
 import com.foss.clock.ui.settings.SettingsSheet
 import com.foss.clock.ui.theme.AccentPreset
+import com.foss.clock.ui.theme.AtmosphericBackground
+import com.foss.clock.ui.theme.FalarmyMotion
 import com.foss.clock.ui.theme.FalarmyTheme
+import com.foss.clock.ui.theme.LocalIsDarkTheme
 import com.foss.clock.ui.theme.ThemeMode
+import com.foss.clock.ui.theme.snappyPressScale
 import com.foss.clock.ui.timer.TimerScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK)
+            statusBarStyle = SystemBarStyle.auto(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            ),
+            navigationBarStyle = SystemBarStyle.auto(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            )
         )
 
         val initialTab = intent?.getIntExtra(EXTRA_INITIAL_TAB, 0) ?: 0
@@ -76,7 +105,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val accentName by userPreferences.accentColorName.collectAsStateWithLifecycle(
-                initialValue = "LILAC"
+                initialValue = "OCHRE"
             )
             val themeModeName by userPreferences.themeModeName.collectAsStateWithLifecycle(
                 initialValue = "SYSTEM"
@@ -142,6 +171,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun FalarmyRoot(initialTab: Int = 0) {
     val context = LocalContext.current
+    val container = (context.applicationContext as ClockApplication).container
     val lifecycleOwner = LocalLifecycleOwner.current
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTab) }
     var preflightStatus by remember { mutableStateOf(PreflightChecker.check(context)) }
@@ -166,28 +196,54 @@ private fun FalarmyRoot(initialTab: Int = 0) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            FalarmyBottomBar(
-                selectedTab = selectedTab,
-                onSelectTab = { selectedTab = it }
-            )
-        }
-    ) { innerPadding ->
-        when (selectedTab) {
-            0 -> AlarmListScreen(
-                preflightStatus = preflightStatus,
-                onRequestPostNotifications = {
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    AtmosphericBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            bottomBar = {
+                FalarmyBottomBar(
+                    selectedTab = selectedTab,
+                    onSelectTab = { tab ->
+                        if (tab != selectedTab) {
+                            container.haptics.buttonClick()
+                            selectedTab = tab
+                        }
+                    },
+                    onOpenSettings = {
+                        container.haptics.buttonClick()
+                        showSettings = true
+                    }
+                )
+            }
+        ) { innerPadding ->
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    (slideInHorizontally(animationSpec = FalarmyMotion.TabSlideTween) { width ->
+                        if (forward) width / 8 else -width / 8
+                    } + fadeIn(animationSpec = FalarmyMotion.QuickFadeTween)) togetherWith
+                        (slideOutHorizontally(animationSpec = FalarmyMotion.TabSlideTween) { width ->
+                            if (forward) -width / 10 else width / 10
+                        } + fadeOut(animationSpec = FalarmyMotion.QuickFadeTween))
                 },
-                onOpenSettings = { showSettings = true },
-                modifier = Modifier.padding(innerPadding)
-            )
-            else -> TimerScreen(
-                onOpenSettings = { showSettings = true },
-                modifier = Modifier.padding(innerPadding)
-            )
+                label = "mainTabTransition",
+                modifier = Modifier.fillMaxSize()
+            ) { tab ->
+                when (tab) {
+                    0 -> AlarmListScreen(
+                        preflightStatus = preflightStatus,
+                        onRequestPostNotifications = {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        },
+                        onOpenSettings = { showSettings = true },
+                        modifier = Modifier.padding(innerPadding)
+                    )
+                    else -> TimerScreen(
+                        onOpenSettings = { showSettings = true },
+                        modifier = Modifier.padding(innerPadding)
+                    )
+                }
+            }
         }
     }
 
@@ -199,78 +255,173 @@ private fun FalarmyRoot(initialTab: Int = 0) {
 @Composable
 private fun FalarmyBottomBar(
     selectedTab: Int,
-    onSelectTab: (Int) -> Unit
+    onSelectTab: (Int) -> Unit,
+    onOpenSettings: () -> Unit
 ) {
-    Surface(color = MaterialTheme.colorScheme.background) {
-        Row(
+    val isDark = LocalIsDarkTheme.current
+    val pillColor = if (isDark) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f)
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    val activeIndicatorColor = if (isDark) {
+        Color(0xFFF5F3EC)
+    } else {
+        Color.White
+    }
+    val activeContentColor = if (isDark) {
+        Color(0xFF1C1910)
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    val inactiveContentColor = if (isDark) {
+        Color(0xFFE6E1D3).copy(alpha = 0.85f)
+    } else {
+        Color.White.copy(alpha = 0.9f)
+    }
+
+    val settingsInteraction = remember { MutableInteractionSource() }
+    val settingsButtonColor = if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Floating accent capsule with smoothly sliding white pill indicator
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .height(44.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .weight(1f)
+                .height(62.dp)
+                .shadow(
+                    elevation = if (isDark) 10.dp else 8.dp,
+                    shape = CircleShape,
+                    ambientColor = Color.Black.copy(alpha = 0.14f),
+                    spotColor = Color.Black.copy(alpha = 0.16f)
+                )
+                .clip(CircleShape)
+                .background(pillColor)
+                .padding(5.dp)
         ) {
-            BottomTabButton(
-                label = stringResource(R.string.tab_alarm),
-                icon = Icons.Outlined.Alarm,
-                selected = selectedTab == 0,
-                onClick = { onSelectTab(0) },
-                modifier = Modifier.weight(1f)
-            )
-            BottomTabButton(
-                label = stringResource(R.string.tab_timer),
-                icon = Icons.Outlined.Timer,
-                selected = selectedTab == 1,
-                onClick = { onSelectTab(1) },
-                modifier = Modifier.weight(1f)
-            )
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val tabWidth = maxWidth / 2
+                val indicatorOffset by animateDpAsState(
+                    targetValue = tabWidth * selectedTab,
+                    animationSpec = FalarmyMotion.SnappyDpSpring,
+                    label = "floatingTabIndicator"
+                )
+
+                Box(
+                    modifier = Modifier
+                        .offset(x = indicatorOffset)
+                        .width(tabWidth)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(activeIndicatorColor)
+                )
+
+                Row(modifier = Modifier.fillMaxSize()) {
+                    FloatingTabItem(
+                        label = stringResource(R.string.tab_alarm),
+                        icon = Icons.Outlined.Alarm,
+                        selected = selectedTab == 0,
+                        activeColor = activeContentColor,
+                        inactiveColor = inactiveContentColor,
+                        onClick = { onSelectTab(0) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FloatingTabItem(
+                        label = stringResource(R.string.tab_timer),
+                        icon = Icons.Outlined.Timer,
+                        selected = selectedTab == 1,
+                        activeColor = activeContentColor,
+                        inactiveColor = inactiveContentColor,
+                        onClick = { onSelectTab(1) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // Detached rounded-square tonal menu/settings button
+        Surface(
+            onClick = onOpenSettings,
+            interactionSource = settingsInteraction,
+            shape = RoundedCornerShape(22.dp),
+            color = settingsButtonColor,
+            modifier = Modifier
+                .size(62.dp)
+                .snappyPressScale(settingsInteraction, pressedScale = 0.92f)
+                .shadow(
+                    elevation = if (isDark) 8.dp else 6.dp,
+                    shape = RoundedCornerShape(22.dp),
+                    ambientColor = Color.Black.copy(alpha = 0.10f),
+                    spotColor = Color.Black.copy(alpha = 0.12f)
+                )
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Outlined.Menu,
+                    contentDescription = "Settings",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun BottomTabButton(
+private fun FloatingTabItem(
     label: String,
     icon: ImageVector,
     selected: Boolean,
+    activeColor: Color,
+    inactiveColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.secondaryContainer
-    } else {
-        Color.Transparent
-    }
-    val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val interactionSource = remember { MutableInteractionSource() }
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) activeColor else inactiveColor,
+        animationSpec = androidx.compose.animation.core.tween(
+            durationMillis = FalarmyMotion.FastDurationMillis
+        ),
+        label = "floatingTabContentColor"
+    )
 
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(22.dp),
-        color = containerColor,
-        modifier = modifier.fillMaxHeight()
+    Row(
+        modifier = modifier
+            .fillMaxHeight()
+            .snappyPressScale(interactionSource, pressedScale = 0.94f)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = contentColor
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = contentColor
+        )
     }
 }

@@ -2,9 +2,11 @@ package com.foss.clock.ui.alarm
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
@@ -53,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -70,6 +74,9 @@ import com.foss.clock.domain.alarm.PreflightStatus
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.MissionRunner
 import com.foss.clock.ui.theme.DestructiveRed
+import com.foss.clock.ui.theme.FalarmyMotion
+import com.foss.clock.ui.theme.LocalIsDarkTheme
+import com.foss.clock.ui.theme.snappyPressScale
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
@@ -106,42 +113,100 @@ fun AlarmListScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Alarm", fontWeight = FontWeight.SemiBold) },
+            title = {
+                Text(
+                    text = "Alarm",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            },
             windowInsets = WindowInsets(0, 0, 0, 0),
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
+                containerColor = Color.Transparent,
                 titleContentColor = MaterialTheme.colorScheme.onBackground
             ),
             actions = {
-                IconButton(
+                val addInteraction = remember { MutableInteractionSource() }
+                Surface(
                     onClick = {
                         container.haptics.buttonClick()
                         editingAlarm = null
                         showEditor = true
-                    }
+                    },
+                    interactionSource = addInteraction,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+                    modifier = Modifier
+                        .padding(end = 12.dp)
+                        .size(44.dp)
+                        .snappyPressScale(addInteraction, pressedScale = 0.90f)
+                        .shadow(
+                            elevation = 3.dp,
+                            shape = CircleShape,
+                            ambientColor = Color.Black.copy(alpha = 0.08f),
+                            spotColor = Color.Black.copy(alpha = 0.10f)
+                        )
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = "Add alarm",
-                        tint = MaterialTheme.colorScheme.onBackground
-                    )
-                }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(
-                        imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = "Settings",
-                        tint = MaterialTheme.colorScheme.onBackground
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = "Add alarm",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
             }
         )
+
+        val soonestAlarmText = remember(alarms, now) {
+            alarms.filter { it.isEnabled }
+                .minByOrNull { alarm -> NextAlarmCalculator.computeNextTriggerMillis(alarm, now) }
+                ?.let { alarm -> NextAlarmCalculator.formatTimeUntil(alarm, now) }
+        }
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (soonestAlarmText != null) {
+                item(key = "next_alarm_pill") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 2.dp),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Schedule,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = soonestAlarmText,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             if (!preflightStatus.coreAlarmPermissionsGranted) {
                 item(key = "preflight_banner") {
                     PreflightBanner(
@@ -162,78 +227,102 @@ fun AlarmListScreen(
 
             if (alarms.isEmpty()) {
                 item(key = "empty_state") {
-                    Text(
-                        text = "No alarms yet. Tap + to create an alarm with Math or Step Count missions.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 24.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "No alarms yet",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Tap + to create an alarm with Math, Step Count, or NFC missions.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             } else {
                 items(alarms, key = { it.id }) { alarm ->
-                    AlarmCard(
-                        alarm = alarm,
-                        use24Hour = use24Hour,
-                        now = now,
-                        onClick = {
-                            container.haptics.buttonClick()
-                            editingAlarm = alarm
-                            showEditor = true
-                        },
-                        onToggle = { enabled ->
-                            container.haptics.buttonClick()
-                            scope.launch {
-                                if (enabled) {
-                                    alarmDao.setEnabled(alarm.id, true)
-                                    container.alarmScheduler.schedule(alarm.copy(isEnabled = true))
-                                } else {
-                                    alarmDao.disableAndResetSkip(alarm.id)
-                                    container.alarmScheduler.cancel(alarm.id)
+                    Box(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = FalarmyMotion.QuickFadeTween,
+                            fadeOutSpec = FalarmyMotion.QuickFadeTween,
+                            placementSpec = FalarmyMotion.SnappyOffsetSpring
+                        )
+                    ) {
+                        AlarmCard(
+                            alarm = alarm,
+                            use24Hour = use24Hour,
+                            now = now,
+                            onClick = {
+                                container.haptics.buttonClick()
+                                editingAlarm = alarm
+                                showEditor = true
+                            },
+                            onToggle = { enabled ->
+                                container.haptics.buttonClick()
+                                scope.launch {
+                                    if (enabled) {
+                                        alarmDao.setEnabled(alarm.id, true)
+                                        container.alarmScheduler.schedule(alarm.copy(isEnabled = true))
+                                    } else {
+                                        alarmDao.disableAndResetSkip(alarm.id)
+                                        container.alarmScheduler.cancel(alarm.id)
+                                    }
                                 }
-                            }
-                        },
-                        onDuplicate = {
-                            container.haptics.buttonClick()
-                            scope.launch {
-                                val (nextHour, nextMinute) = findNextAvailableAlarmTime(
-                                    baseHour = alarm.hour,
-                                    baseMinute = alarm.minute,
-                                    existingAlarms = alarms
-                                )
-                                val duplicated = alarm.copy(
-                                    id = 0,
-                                    hour = nextHour,
-                                    minute = nextMinute,
-                                    skipNextOccurrence = false
-                                )
-                                val newId = alarmDao.upsert(duplicated)
-                                val resolved = duplicated.copy(id = newId)
-                                if (resolved.isEnabled) {
-                                    container.alarmScheduler.schedule(resolved)
-                                }
-                            }
-                        },
-                        onToggleSkipNext = {
-                            container.haptics.buttonClick()
-                            scope.launch {
-                                val nextSkip = !alarm.skipNextOccurrence
-                                alarmDao.setSkipNextOccurrence(alarm.id, nextSkip)
-                                if (alarm.isEnabled) {
-                                    container.alarmScheduler.schedule(
-                                        alarm.copy(skipNextOccurrence = nextSkip)
+                            },
+                            onDuplicate = {
+                                container.haptics.buttonClick()
+                                scope.launch {
+                                    val (nextHour, nextMinute) = findNextAvailableAlarmTime(
+                                        baseHour = alarm.hour,
+                                        baseMinute = alarm.minute,
+                                        existingAlarms = alarms
                                     )
+                                    val duplicated = alarm.copy(
+                                        id = 0,
+                                        hour = nextHour,
+                                        minute = nextMinute,
+                                        skipNextOccurrence = false
+                                    )
+                                    val newId = alarmDao.upsert(duplicated)
+                                    val resolved = duplicated.copy(id = newId)
+                                    if (resolved.isEnabled) {
+                                        container.alarmScheduler.schedule(resolved)
+                                    }
                                 }
+                            },
+                            onToggleSkipNext = {
+                                container.haptics.buttonClick()
+                                scope.launch {
+                                    val nextSkip = !alarm.skipNextOccurrence
+                                    alarmDao.setSkipNextOccurrence(alarm.id, nextSkip)
+                                    if (alarm.isEnabled) {
+                                        container.alarmScheduler.schedule(
+                                            alarm.copy(skipNextOccurrence = nextSkip)
+                                        )
+                                    }
+                                }
+                            },
+                            onDelete = {
+                                container.haptics.buttonClick()
+                                alarmPendingDelete = alarm
                             }
-                        },
-                        onDelete = {
-                            container.haptics.buttonClick()
-                            alarmPendingDelete = alarm
-                        }
-                    )
+                        )
+                    }
                 }
             }
-
-            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
     }
 
@@ -501,17 +590,27 @@ private fun AlarmCard(
         formatAlarmTime(alarm.hour, alarm.minute, use24Hour)
     }
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val isDark = LocalIsDarkTheme.current
+    val cardColor = if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (alarm.isEnabled) 0.96f else 0.70f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (alarm.isEnabled) 0.94f else 0.65f)
+    }
+
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .snappyPressScale(interactionSource)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 22.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -519,12 +618,13 @@ private fun AlarmCard(
                 Text(
                     text = formattedTime,
                     style = TextStyle(
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 42.sp,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = (-1.2).sp,
                         color = if (alarm.isEnabled) {
                             MaterialTheme.colorScheme.onSurface
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.50f)
                         },
                         fontFeatureSettings = "tnum"
                     )
@@ -583,12 +683,18 @@ private fun AlarmCard(
                             is MissionConfig.Nfc -> "NFC"
                         }
                     }
-                    Text(
-                        text = missionSummary,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
+                        modifier = Modifier.padding(top = 6.dp)
+                    ) {
+                        Text(
+                            text = missionSummary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
 

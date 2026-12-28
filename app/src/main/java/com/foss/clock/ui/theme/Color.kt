@@ -2,17 +2,28 @@ package com.foss.clock.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val TrueBlack = Color(0xFF000000)
-val SurfaceCard = Color(0xFF161618)
-val SurfaceElevated = Color(0xFF242428)
-val DimmedDigit = Color(0xFF3A3A40)
+val TrueBlack = Color(0xFF0A0D12)
+val DarkSkyTop = Color(0xFF131924)
+val DarkSkyMid = Color(0xFF0E121A)
+val DarkSkyBottom = Color(0xFF0A0D12)
+val SurfaceCard = Color(0xFF171B23)
+val SurfaceElevated = Color(0xFF232833)
+val DimmedDigit = Color(0xFF424854)
 
-val LightBackground = Color(0xFFF5F3EE)
-val LightSurfaceCard = Color(0xFFFAF9F5)
-val LightSurfaceElevated = Color(0xFFEAE6DE)
-val LightTextPrimary = Color(0xFF191816)
-val LightTextSecondary = Color(0xFF5E5C56)
-val LightOutline = Color(0xFFDCD8CE)
+val LightBackground = Color(0xFFEEF2F7)
+val LightSkyTop = Color(0xFFDFE7F2)
+val LightSkyMid = Color(0xFFEDF1F7)
+val LightSkyBottom = Color(0xFFF7F8FA)
+val LightSurfaceCard = Color(0xFFFCFCFD)
+val LightSurfaceElevated = Color(0xFFE0DDD2)
+val LightTextPrimary = Color(0xFF24292E)
+val LightTextSecondary = Color(0xFF676E77)
+val LightOutline = Color(0xFFDADFE6)
+
+val OchreAccent = Color(0xFF9E8A41)
+val OchreLightContainer = Color(0xFFECE5CB)
+val OchreDarkAccent = Color(0xFFCBB667)
+val OchreDarkContainer = Color(0xFF5A4E22)
 
 val LilacAccent = Color(0xFFC49BFF)
 val VioletAccent = Color(0xFF6E56CF)
@@ -36,7 +47,8 @@ enum class AccentPreset(
     val lightPrimary: Color,
     val lightContainer: Color
 ) {
-    DYNAMIC("Dynamic", LilacAccent, VioletAccent, VioletAccent, Color(0xFFE9E2FF)),
+    DYNAMIC("Dynamic", OchreDarkAccent, OchreDarkContainer, OchreAccent, OchreLightContainer),
+    OCHRE("Ochre", OchreDarkAccent, OchreDarkContainer, OchreAccent, OchreLightContainer),
     LILAC("Lilac", Color(0xFFC49BFF), Color(0xFF6E56CF), Color(0xFF6E56CF), Color(0xFFE9E2FF)),
     SKY("Sky", Color(0xFF7DD3FC), Color(0xFF0284C7), Color(0xFF0284C7), Color(0xFFD8F2FF)),
     MINT("Mint", Color(0xFF6EE7B7), Color(0xFF059669), Color(0xFF059669), Color(0xFFD6F9EB)),
@@ -45,6 +57,6 @@ enum class AccentPreset(
 
     companion object {
         fun fromName(name: String?): AccentPreset =
-            entries.firstOrNull { it.name == name } ?: LILAC
+            entries.firstOrNull { it.name == name } ?: OCHRE
     }
 }

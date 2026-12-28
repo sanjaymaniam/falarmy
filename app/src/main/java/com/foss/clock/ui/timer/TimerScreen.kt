@@ -1,5 +1,11 @@
 package com.foss.clock.ui.timer
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,6 +51,7 @@ import com.foss.clock.app.ClockApplication
 import com.foss.clock.data.db.TimerPresetEntity
 import com.foss.clock.service.TimerForegroundService
 import com.foss.clock.ui.common.rememberTwoDigitFieldState
+import com.foss.clock.ui.theme.FalarmyMotion
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -75,10 +82,17 @@ fun TimerScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Timer", fontWeight = FontWeight.SemiBold) },
+            title = {
+                Text(
+                    text = "Timer",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            },
             windowInsets = WindowInsets(0, 0, 0, 0),
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
+                containerColor = Color.Transparent,
                 titleContentColor = MaterialTheme.colorScheme.onBackground
             ),
             actions = {
@@ -112,51 +126,64 @@ fun TimerScreen(
             }
         )
 
-        if (activeTimers.isEmpty() || isAddingNewTimer) {
-            TimerSetupScreen(
-                presets = presets,
-                autoStartPresets = autoStartPresets,
-                haptics = container.haptics,
-                onStartTimer = { durationMillis, label ->
-                    isAddingNewTimer = false
-                    TimerForegroundService.startTimer(context, durationMillis, label)
-                },
-                onEditPreset = { preset ->
-                    editingPreset = preset
-                    showPresetDialog = true
-                },
-                onDeletePreset = { preset ->
-                    scope.launch { container.presetManager.deletePreset(preset) }
-                },
-                onCancelAddMode = if (activeTimers.isNotEmpty()) {
-                    { isAddingNewTimer = false }
-                } else {
-                    null
-                }
-            )
-        } else {
-            TimerActiveScreen(
-                timers = activeTimers,
-                selectedTimerId = selectedTimerId,
-                haptics = container.haptics,
-                onSelectTimer = { selectedTimerId = it },
-                onPause = { id ->
-                    TimerForegroundService.sendTimerAction(context, TimerForegroundService.ACTION_PAUSE_TIMER, id)
-                },
-                onResume = { id ->
-                    TimerForegroundService.sendTimerAction(context, TimerForegroundService.ACTION_RESUME_TIMER, id)
-                },
-                onDelete = { id ->
-                    TimerForegroundService.sendTimerAction(context, TimerForegroundService.ACTION_DELETE_TIMER, id)
-                },
-                onAddOneMinute = { id ->
-                    TimerForegroundService.sendTimerAction(context, TimerForegroundService.ACTION_ADD_ONE_MINUTE, id)
-                },
-                onRename = { id, label ->
-                    TimerForegroundService.sendTimerAction(context, TimerForegroundService.ACTION_RENAME_TIMER, id, label)
-                },
-                onAddNewTimer = { isAddingNewTimer = true }
-            )
+        val showSetup = activeTimers.isEmpty() || isAddingNewTimer
+        AnimatedContent(
+            targetState = showSetup,
+            transitionSpec = {
+                (fadeIn(animationSpec = FalarmyMotion.QuickFadeTween) +
+                    scaleIn(initialScale = 0.96f, animationSpec = FalarmyMotion.SnappyFloatSpring)) togetherWith
+                    (fadeOut(animationSpec = FalarmyMotion.QuickFadeTween) +
+                        scaleOut(targetScale = 0.97f, animationSpec = FalarmyMotion.SnappyFloatSpring))
+            },
+            label = "timerModeTransition",
+            modifier = Modifier.weight(1f)
+        ) { inSetup ->
+            if (inSetup) {
+                TimerSetupScreen(
+                    presets = presets,
+                    autoStartPresets = autoStartPresets,
+                    haptics = container.haptics,
+                    onStartTimer = { durationMillis, label ->
+                        isAddingNewTimer = false
+                        TimerForegroundService.startTimer(context, durationMillis, label)
+                    },
+                    onEditPreset = { preset ->
+                        editingPreset = preset
+                        showPresetDialog = true
+                    },
+                    onDeletePreset = { preset ->
+                        scope.launch { container.presetManager.deletePreset(preset) }
+                    },
+                    onCancelAddMode = if (activeTimers.isNotEmpty()) {
+                        { isAddingNewTimer = false }
+                    } else {
+                        null
+                    }
+                )
+            } else {
+                TimerActiveScreen(
+                    timers = activeTimers,
+                    selectedTimerId = selectedTimerId,
+                    haptics = container.haptics,
+                    onSelectTimer = { selectedTimerId = it },
+                    onPause = { id ->
+                        TimerForegroundService.sendTimerAction(context, TimerForegroundService.ACTION_PAUSE_TIMER, id)
+                    },
+                    onResume = { id ->
+                        TimerForegroundService.sendTimerAction(context, TimerForegroundService.ACTION_RESUME_TIMER, id)
+                    },
+                    onDelete = { id ->
+                        TimerForegroundService.sendTimerAction(context, TimerForegroundService.ACTION_DELETE_TIMER, id)
+                    },
+                    onAddOneMinute = { id ->
+                        TimerForegroundService.sendTimerAction(context, TimerForegroundService.ACTION_ADD_ONE_MINUTE, id)
+                    },
+                    onRename = { id, label ->
+                        TimerForegroundService.sendTimerAction(context, TimerForegroundService.ACTION_RENAME_TIMER, id, label)
+                    },
+                    onAddNewTimer = { isAddingNewTimer = true }
+                )
+            }
         }
     }
 

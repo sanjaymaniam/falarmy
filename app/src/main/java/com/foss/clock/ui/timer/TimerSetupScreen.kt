@@ -55,6 +55,8 @@ import com.foss.clock.data.db.TimerPresetEntity
 import com.foss.clock.domain.timer.TimerEngine
 import com.foss.clock.ui.common.MicrowaveTimeState
 import com.foss.clock.ui.theme.PixelHaptics
+import com.foss.clock.ui.theme.snappyPressScale
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -86,54 +88,63 @@ fun TimerSetupScreen(
     ) {
         Spacer(modifier = Modifier.height(8.dp))
 
-        // 3-Column Infinite Wheel Picker
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center
+        // 3-Column Infinite Wheel Picker in an airy soft card
+        androidx.compose.material3.Surface(
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 22.dp)
             ) {
-                Text("Hours", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
-                Spacer(modifier = Modifier.width(16.dp))
-                Text("Minutes", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
-                Spacer(modifier = Modifier.width(16.dp))
-                Text("Seconds", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                WheelColumn(
-                    value = hours,
-                    rangeSize = 100,
-                    haptics = haptics,
-                    onValueChange = { hours = it },
-                    onCenterClick = { showDirectEntry = true }
-                )
-                Text(
-                    text = ":",
-                    style = TextStyle(fontSize = 42.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground),
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-                WheelColumn(
-                    value = minutes,
-                    rangeSize = 60,
-                    haptics = haptics,
-                    onValueChange = { minutes = it },
-                    onCenterClick = { showDirectEntry = true }
-                )
-                Text(
-                    text = ":",
-                    style = TextStyle(fontSize = 42.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground),
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-                WheelColumn(
-                    value = seconds,
-                    rangeSize = 60,
-                    haptics = haptics,
-                    onValueChange = { seconds = it },
-                    onCenterClick = { showDirectEntry = true }
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text("Hours", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text("Minutes", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text("Seconds", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    WheelColumn(
+                        value = hours,
+                        rangeSize = 100,
+                        haptics = haptics,
+                        onValueChange = { hours = it },
+                        onCenterClick = { showDirectEntry = true }
+                    )
+                    Text(
+                        text = ":",
+                        style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.ExtraLight, color = MaterialTheme.colorScheme.onSurfaceVariant),
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    WheelColumn(
+                        value = minutes,
+                        rangeSize = 60,
+                        haptics = haptics,
+                        onValueChange = { minutes = it },
+                        onCenterClick = { showDirectEntry = true }
+                    )
+                    Text(
+                        text = ":",
+                        style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.ExtraLight, color = MaterialTheme.colorScheme.onSurfaceVariant),
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    WheelColumn(
+                        value = seconds,
+                        rangeSize = 60,
+                        haptics = haptics,
+                        onValueChange = { seconds = it },
+                        onCenterClick = { showDirectEntry = true }
+                    )
+                }
             }
         }
 
@@ -144,12 +155,16 @@ fun TimerSetupScreen(
             contentPadding = PaddingValues(horizontal = 8.dp)
         ) {
             items(presets, key = { it.id }) { preset ->
+                val presetInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .size(84.dp)
+                        .snappyPressScale(presetInteraction, pressedScale = 0.92f)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f))
                         .combinedClickable(
+                            interactionSource = presetInteraction,
+                            indication = null,
                             onClick = {
                                 haptics.buttonClick()
                                 val totalSec = (preset.durationMillis / 1000L).toInt()
@@ -346,12 +361,13 @@ private fun WheelColumn(
                 Text(
                     text = String.format("%02d", digit),
                     style = TextStyle(
-                        fontSize = if (isCenter) 48.sp else 34.sp,
-                        fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = if (isCenter) 50.sp else 32.sp,
+                        fontWeight = if (isCenter) FontWeight.Light else FontWeight.ExtraLight,
+                        letterSpacing = (-1.0).sp,
                         color = if (isCenter) {
-                            MaterialTheme.colorScheme.onBackground
+                            MaterialTheme.colorScheme.onSurface
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.30f)
                         },
                         fontFeatureSettings = "tnum"
                     )
