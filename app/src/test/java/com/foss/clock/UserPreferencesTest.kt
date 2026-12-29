@@ -44,6 +44,25 @@ class UserPreferencesTest {
     }
 
     @Test
+    fun snoozedAlarmState_setsAndClears() = runTest {
+        prefs.clearSnoozedAlarmState()
+        assertNull(prefs.getSnoozedAlarmStateOnce())
+
+        prefs.setSnoozedAlarmState(
+            alarmId = 17L,
+            snoozeUntilMillis = 1_700_000_300_000L,
+            snoozeCount = 2
+        )
+        val saved = prefs.getSnoozedAlarmStateOnce()
+        assertEquals(17L, saved?.alarmId)
+        assertEquals(1_700_000_300_000L, saved?.snoozeUntilMillis)
+        assertEquals(2, saved?.snoozeCount)
+
+        prefs.clearSnoozedAlarmState()
+        assertNull(prefs.getSnoozedAlarmStateOnce())
+    }
+
+    @Test
     fun settingsPreferences_updateAndClampValues() = runTest {
         prefs.setAccentColorName("DYNAMIC")
         assertEquals("DYNAMIC", prefs.accentColorName.first())

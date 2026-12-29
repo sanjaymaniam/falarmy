@@ -73,7 +73,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.foss.clock.app.ClockApplication
+import kotlinx.coroutines.launch
 import com.foss.clock.domain.alarm.PreflightChecker
 import com.foss.clock.service.AlarmForegroundService
 import com.foss.clock.service.PowerMenuGuardController
@@ -165,6 +167,17 @@ class MainActivity : ComponentActivity() {
                         Intent.FLAG_ACTIVITY_SINGLE_TOP
                 }
             )
+        } else if (AlarmForegroundService.snoozeState.value == null) {
+            val prefs = (application as ClockApplication).container.userPreferences
+            lifecycleScope.launch {
+                val snoozed = prefs.getSnoozedAlarmStateOnce()
+                if (snoozed != null && snoozed.snoozeUntilMillis > System.currentTimeMillis()) {
+                    val resumeIntent = Intent(this@MainActivity, AlarmForegroundService::class.java).apply {
+                        action = AlarmForegroundService.ACTION_RESUME_SNOOZE
+                    }
+                    startForegroundService(resumeIntent)
+                }
+            }
         }
     }
 

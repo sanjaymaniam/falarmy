@@ -8,6 +8,7 @@ import com.foss.clock.data.db.AlarmEntity
 interface AlarmScheduler {
     fun schedule(alarm: AlarmEntity, triggerAtMillis: Long = NextAlarmCalculator.computeNextTriggerMillis(alarm))
     fun scheduleSnooze(alarmId: Long, triggerAtMillis: Long, snoozeCount: Int)
+    fun cancelSnooze(alarmId: Long)
     fun scheduleWakeUpCheck(alarmId: Long, triggerAtMillis: Long)
     fun scheduleWakeUpCheckTimeout(alarmId: Long, triggerAtMillis: Long)
     fun cancelWakeUpCheckTimeout(alarmId: Long)

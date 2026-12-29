@@ -50,14 +50,31 @@ class AlarmSchedulerImpl(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val triggerIntent = buildAlarmPendingIntent(
+        val triggerIntent = buildSnoozePendingIntent(
             alarmId = alarmId,
-            isSnooze = true,
             snoozeCount = snoozeCount
         )
 
         val info = AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent)
         alarmManager.setAlarmClock(info, triggerIntent)
+    }
+
+    override fun cancelSnooze(alarmId: Long) {
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_FIRE_ALARM
+            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
+            putExtra(AlarmReceiver.EXTRA_IS_SNOOZE, true)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            SNOOZE_REQ_OFFSET + alarmId.toInt(),
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pi != null) {
+            alarmManager.cancel(pi)
+            pi.cancel()
+        }
     }
 
     override fun scheduleWakeUpCheck(alarmId: Long, triggerAtMillis: Long) {
@@ -160,8 +177,27 @@ class AlarmSchedulerImpl(
         )
     }
 
+    private fun buildSnoozePendingIntent(
+        alarmId: Long,
+        snoozeCount: Int
+    ): PendingIntent {
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_FIRE_ALARM
+            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
+            putExtra(AlarmReceiver.EXTRA_IS_SNOOZE, true)
+            putExtra(AlarmReceiver.EXTRA_SNOOZE_COUNT, snoozeCount)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            SNOOZE_REQ_OFFSET + alarmId.toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
     companion object {
         private const val WAKE_UP_REQ_OFFSET = 100_000
         private const val WAKE_UP_TIMEOUT_REQ_OFFSET = 200_000
+        private const val SNOOZE_REQ_OFFSET = 300_000
     }
 }

@@ -35,6 +35,7 @@ import com.foss.clock.domain.alarm.MissionAudioState
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.MissionRunner
 import com.foss.clock.ui.ringing.AlarmActivity
+import com.foss.clock.ui.ringing.SnoozeOverlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,9 +48,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+
+data class SnoozedAlarmUiState(
+    val alarmId: Long,
+    val label: String,
+    val snoozeUntilMillis: Long,
+    val snoozeCount: Int,
+    val maxSnoozeCount: Int
+)
 
 data class RingingState(
     val isRinging: Boolean = false,
@@ -83,6 +95,8 @@ class AlarmForegroundService : Service() {
     private var shouldVibrateForCurrentAlarm: Boolean = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var screenReceiverRegistered: Boolean = false
+    private val snoozeOverlay by lazy { SnoozeOverlay(this) }
+    private var snoozeTickerJob: Job? = null
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -112,6 +126,7 @@ class AlarmForegroundService : Service() {
             }
             ACTION_DISMISS_ALARM -> dismissAlarm()
             ACTION_SNOOZE_ALARM -> snoozeAlarm()
+            ACTION_RESUME_SNOOZE -> resumeSnooze()
             ACTION_ADVANCE_MISSION -> advanceMission()
             ACTION_MISSION_INTERACTION -> handleMissionInteraction()
             ACTION_TOGGLE_MISSION_MUTE -> handleToggleMissionMute()
@@ -153,6 +168,14 @@ class AlarmForegroundService : Service() {
             if (alarm == null) {
                 stopAlarmAndSelf()
                 return@launch
+            }
+
+            // Clear any previous snooze UI/state for this alarm now that it is ringing
+            stopSnoozeOverlayAndTicker()
+            val savedSnooze = container.userPreferences.getSnoozedAlarmStateOnce()
+            if (isSnooze || savedSnooze?.alarmId == alarmId) {
+                container.userPreferences.clearSnoozedAlarmState()
+                _snoozeState.value = null
             }
 
             // Persist active alarm state in Device Protected Storage for reboot resilience
@@ -244,6 +267,13 @@ class AlarmForegroundService : Service() {
             val alarm = _ringingState.value.alarm
             val container = (application as ClockApplication).container
             container.userPreferences.clearActiveAlarmState()
+            if (alarm != null) {
+                container.alarmScheduler.cancelSnooze(alarm.id)
+                val savedSnooze = container.userPreferences.getSnoozedAlarmStateOnce()
+                if (savedSnooze?.alarmId == alarm.id) {
+                    container.userPreferences.clearSnoozedAlarmState()
+                }
+            }
             scheduleWakeUpCheckIfConfigured(alarm, container)
             stopAlarmAndSelf()
         }
@@ -268,15 +298,152 @@ class AlarmForegroundService : Service() {
             container.userPreferences.clearActiveAlarmState()
 
             if (alarm != null && state.snoozeCount < alarm.maxSnoozeCount) {
+                val nextSnoozeCount = state.snoozeCount + 1
                 val snoozeAtMillis = System.currentTimeMillis() + alarm.snoozeMinutes * 60_000L
+                container.userPreferences.setSnoozedAlarmState(
+                    alarmId = alarm.id,
+                    snoozeUntilMillis = snoozeAtMillis,
+                    snoozeCount = nextSnoozeCount
+                )
                 container.alarmScheduler.scheduleSnooze(
                     alarmId = alarm.id,
                     triggerAtMillis = snoozeAtMillis,
-                    snoozeCount = state.snoozeCount + 1
+                    snoozeCount = nextSnoozeCount
+                )
+
+                stopRingingComponents()
+                enterSnoozeMode(
+                    alarm = alarm,
+                    snoozeUntilMillis = snoozeAtMillis,
+                    snoozeCount = nextSnoozeCount
+                )
+            } else {
+                container.userPreferences.clearSnoozedAlarmState()
+                stopAlarmAndSelf()
+            }
+        }
+    }
+
+    private fun resumeSnooze() {
+        ensureChannel()
+        startForeground(
+            NOTIFICATION_ID,
+            buildSnoozeNotification(
+                alarmLabel = getString(R.string.app_name),
+                snoozeUntilMillis = System.currentTimeMillis(),
+                snoozeCount = 1,
+                maxSnoozeCount = 0,
+                use24Hour = false
+            ),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        )
+
+        serviceScope.launch {
+            val container = (application as ClockApplication).container
+            val saved = container.userPreferences.getSnoozedAlarmStateOnce()
+            if (saved == null) {
+                if (!_ringingState.value.isRinging) {
+                    stopAlarmAndSelf()
+                }
+                return@launch
+            }
+            val alarm = container.database.alarmDao().getById(saved.alarmId)
+            if (alarm == null) {
+                container.alarmScheduler.cancelSnooze(saved.alarmId)
+                container.userPreferences.clearSnoozedAlarmState()
+                stopAlarmAndSelf()
+                return@launch
+            }
+            if (saved.snoozeUntilMillis <= System.currentTimeMillis()) {
+                startAlarm(alarm.id, isSnooze = true, snoozeCount = saved.snoozeCount)
+                return@launch
+            }
+            if (_ringingState.value.isRinging) {
+                return@launch
+            }
+            enterSnoozeMode(
+                alarm = alarm,
+                snoozeUntilMillis = saved.snoozeUntilMillis,
+                snoozeCount = saved.snoozeCount
+            )
+        }
+    }
+
+    private suspend fun enterSnoozeMode(
+        alarm: AlarmEntity,
+        snoozeUntilMillis: Long,
+        snoozeCount: Int
+    ) {
+        ensureChannel()
+        val container = (application as ClockApplication).container
+        val use24Hour = container.userPreferences.use24HourFormat.first()
+        val label = alarm.label.ifBlank { formatTime(alarm.hour, alarm.minute) }
+
+        _snoozeState.value = SnoozedAlarmUiState(
+            alarmId = alarm.id,
+            label = label,
+            snoozeUntilMillis = snoozeUntilMillis,
+            snoozeCount = snoozeCount,
+            maxSnoozeCount = alarm.maxSnoozeCount
+        )
+
+        val notification = buildSnoozeNotification(
+            alarmLabel = label,
+            snoozeUntilMillis = snoozeUntilMillis,
+            snoozeCount = snoozeCount,
+            maxSnoozeCount = alarm.maxSnoozeCount,
+            use24Hour = use24Hour
+        )
+        startForeground(
+            NOTIFICATION_ID,
+            notification,
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        )
+
+        startSnoozeTicker(
+            snoozeUntilMillis = snoozeUntilMillis,
+            snoozeCount = snoozeCount,
+            maxSnoozeCount = alarm.maxSnoozeCount
+        )
+    }
+
+    private fun startSnoozeTicker(
+        snoozeUntilMillis: Long,
+        snoozeCount: Int,
+        maxSnoozeCount: Int
+    ) {
+        snoozeTickerJob?.cancel()
+        val initialRemaining = (snoozeUntilMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+        snoozeOverlay.showOrUpdate(
+            remainingMillis = initialRemaining,
+            snoozeCount = snoozeCount,
+            maxSnoozeCount = maxSnoozeCount
+        )
+        snoozeTickerJob = serviceScope.launch {
+            while (isActive) {
+                delay(1_000L)
+                val remaining = snoozeUntilMillis - System.currentTimeMillis()
+                if (remaining <= 0L) {
+                    snoozeOverlay.showOrUpdate(
+                        remainingMillis = 0L,
+                        snoozeCount = snoozeCount,
+                        maxSnoozeCount = maxSnoozeCount
+                    )
+                    break
+                }
+                snoozeOverlay.showOrUpdate(
+                    remainingMillis = remaining,
+                    snoozeCount = snoozeCount,
+                    maxSnoozeCount = maxSnoozeCount
                 )
             }
-            stopAlarmAndSelf()
         }
+    }
+
+    private fun stopSnoozeOverlayAndTicker() {
+        snoozeTickerJob?.cancel()
+        snoozeTickerJob = null
+        snoozeOverlay.dismiss()
     }
 
     private fun advanceMission() {
@@ -286,6 +453,13 @@ class AlarmForegroundService : Service() {
             val container = (application as ClockApplication).container
             if (nextIndex >= state.missions.size) {
                 container.userPreferences.clearActiveAlarmState()
+                state.alarm?.let { alarm ->
+                    container.alarmScheduler.cancelSnooze(alarm.id)
+                    val savedSnooze = container.userPreferences.getSnoozedAlarmStateOnce()
+                    if (savedSnooze?.alarmId == alarm.id) {
+                        container.userPreferences.clearSnoozedAlarmState()
+                    }
+                }
                 scheduleWakeUpCheckIfConfigured(state.alarm, container)
                 stopAlarmAndSelf()
             } else {
@@ -669,6 +843,46 @@ class AlarmForegroundService : Service() {
             .build()
     }
 
+    private fun buildSnoozeNotification(
+        alarmLabel: String,
+        snoozeUntilMillis: Long,
+        snoozeCount: Int,
+        maxSnoozeCount: Int,
+        use24Hour: Boolean
+    ): Notification {
+        val openAppIntent = Intent(this, com.foss.clock.MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(com.foss.clock.MainActivity.EXTRA_INITIAL_TAB, 0)
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            this,
+            SNOOZE_NOTIFICATION_REQ_CODE,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val nextTime = Instant.ofEpochMilli(snoozeUntilMillis)
+            .atZone(ZoneId.systemDefault())
+            .toLocalTime()
+        val formatter = DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "hh:mm a")
+        val countSuffix = if (maxSnoozeCount > 0) " ($snoozeCount/$maxSnoozeCount)" else ""
+
+        return Notification.Builder(this, CHANNEL_ID_SNOOZE)
+            .setSmallIcon(R.drawable.ic_alarm)
+            .setContentTitle("Snoozed$countSuffix - $alarmLabel")
+            .setContentText("Next alarm at ${nextTime.format(formatter)}")
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setWhen(snoozeUntilMillis)
+            .setShowWhen(true)
+            .setContentIntent(contentPendingIntent)
+            .build()
+    }
+
     private fun ensureChannel() {
         val notificationManager = getSystemService(NotificationManager::class.java)
         if (notificationManager.getNotificationChannel(CHANNEL_ID) == null) {
@@ -698,6 +912,19 @@ class AlarmForegroundService : Service() {
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
             notificationManager.createNotificationChannel(respectDndChannel)
+        }
+        if (notificationManager.getNotificationChannel(CHANNEL_ID_SNOOZE) == null) {
+            val snoozeChannel = NotificationChannel(
+                CHANNEL_ID_SNOOZE,
+                "Alarm Snoozed",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Ongoing countdown while an alarm is snoozed"
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+            notificationManager.createNotificationChannel(snoozeChannel)
         }
     }
 
@@ -735,7 +962,7 @@ class AlarmForegroundService : Service() {
         screenReceiverRegistered = false
     }
 
-    private fun stopAlarmAndSelf() {
+    private fun stopRingingComponents() {
         unregisterScreenReceiver()
         stopAudio()
         stopVibration()
@@ -744,19 +971,19 @@ class AlarmForegroundService : Service() {
         releaseWakeLock()
         _ringingState.value = RingingState()
         PowerMenuGuardController.disableAfterRinging(this)
+    }
+
+    private fun stopAlarmAndSelf() {
+        stopSnoozeOverlayAndTicker()
+        _snoozeState.value = null
+        stopRingingComponents()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
-        unregisterScreenReceiver()
-        stopAudio()
-        stopVibration()
-        shouldVibrateForCurrentAlarm = false
-        restoreSystemVolume()
-        releaseWakeLock()
-        _ringingState.value = RingingState()
-        PowerMenuGuardController.disableAfterRinging(this)
+        stopSnoozeOverlayAndTicker()
+        stopRingingComponents()
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -767,11 +994,14 @@ class AlarmForegroundService : Service() {
     companion object {
         const val CHANNEL_ID = "alarm_ringing"
         const val CHANNEL_ID_RESPECT_DND = "alarm_ringing_dnd_aware"
+        const val CHANNEL_ID_SNOOZE = "alarm_snoozed"
         const val NOTIFICATION_ID = 1001
+        private const val SNOOZE_NOTIFICATION_REQ_CODE = 1002
 
         const val ACTION_START_ALARM = "com.foss.clock.ACTION_START_ALARM"
         const val ACTION_DISMISS_ALARM = "com.foss.clock.ACTION_DISMISS_ALARM"
         const val ACTION_SNOOZE_ALARM = "com.foss.clock.ACTION_SNOOZE_ALARM"
+        const val ACTION_RESUME_SNOOZE = "com.foss.clock.ACTION_RESUME_SNOOZE"
         const val ACTION_ADVANCE_MISSION = "com.foss.clock.ACTION_ADVANCE_MISSION"
         const val ACTION_MISSION_INTERACTION = "com.foss.clock.ACTION_MISSION_INTERACTION"
         const val ACTION_TOGGLE_MISSION_MUTE = "com.foss.clock.ACTION_TOGGLE_MISSION_MUTE"
@@ -779,6 +1009,9 @@ class AlarmForegroundService : Service() {
 
         private val _ringingState = MutableStateFlow(RingingState())
         val ringingState: StateFlow<RingingState> = _ringingState.asStateFlow()
+
+        private val _snoozeState = MutableStateFlow<SnoozedAlarmUiState?>(null)
+        val snoozeState: StateFlow<SnoozedAlarmUiState?> = _snoozeState.asStateFlow()
 
         fun sendAction(context: Context, action: String) {
             val intent = Intent(context, AlarmForegroundService::class.java).apply {

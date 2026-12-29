@@ -73,4 +73,21 @@ class AlarmSchedulerImplTest {
         // Snooze (id=5) + enabled alarm (id=10); disabled alarm (id=11) cancelled
         assertEquals(2, shadowAlarmManager.scheduledAlarms.size)
     }
+
+    @Test
+    fun cancelAndScheduleRegularAlarm_doNotCancelSnooze() {
+        val alarm = AlarmEntity(id = 9L, hour = 7, minute = 0, isEnabled = true)
+        scheduler.scheduleSnooze(alarmId = 9L, triggerAtMillis = 1_700_000_120_000L, snoozeCount = 1)
+        assertEquals(1, shadowAlarmManager.scheduledAlarms.size)
+
+        // Turning off/cancelling or rescheduling the regular alarm must leave snooze intact
+        scheduler.cancel(alarmId = 9L)
+        assertEquals(1, shadowAlarmManager.scheduledAlarms.size)
+
+        scheduler.schedule(alarm, triggerAtMillis = 1_700_086_400_000L)
+        assertEquals(2, shadowAlarmManager.scheduledAlarms.size)
+
+        scheduler.cancelSnooze(alarmId = 9L)
+        assertEquals(1, shadowAlarmManager.scheduledAlarms.size)
+    }
 }

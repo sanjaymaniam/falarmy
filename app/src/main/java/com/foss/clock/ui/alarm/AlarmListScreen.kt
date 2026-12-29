@@ -75,7 +75,9 @@ import com.foss.clock.domain.alarm.PreflightChecker
 import com.foss.clock.domain.alarm.PreflightStatus
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.MissionRunner
+import com.foss.clock.domain.timer.TimerEngine
 import com.foss.clock.ui.theme.FalarmyButtons
+import com.foss.clock.ui.theme.FalarmyConfirmDialog
 import com.foss.clock.ui.theme.FalarmyMotion
 import com.foss.clock.ui.theme.LocalIsDarkTheme
 import com.foss.clock.ui.theme.frostedGlass
@@ -97,22 +99,26 @@ fun AlarmListScreen(
     val container = (context.applicationContext as ClockApplication).container
     val alarmDao = container.database.alarmDao()
     val alarms by alarmDao.observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    val snoozedAlarm by container.userPreferences.snoozedAlarmState.collectAsStateWithLifecycle(initialValue = null)
     val use24Hour by container.userPreferences.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
     val scope = rememberCoroutineScope()
     val hasEnabledAlarms = alarms.any { it.isEnabled }
+    val hasActiveSnooze = snoozedAlarm != null
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
-    LaunchedEffect(hasEnabledAlarms) {
-        if (!hasEnabledAlarms) return@LaunchedEffect
+    LaunchedEffect(hasEnabledAlarms, hasActiveSnooze) {
+        if (!hasEnabledAlarms && !hasActiveSnooze) return@LaunchedEffect
         now = ZonedDateTime.now()
         while (true) {
             delay(1_000L)
             now = ZonedDateTime.now()
         }
     }
+    val nowMillis = now.toInstant().toEpochMilli()
 
     var showEditor by remember { mutableStateOf(false) }
     var editingAlarm by remember { mutableStateOf<AlarmEntity?>(null) }
     var alarmPendingDelete by remember { mutableStateOf<AlarmEntity?>(null) }
+    var showSnoozedLockedDialog by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
@@ -268,18 +274,35 @@ fun AlarmListScreen(
                             placementSpec = FalarmyMotion.SnappyOffsetSpring
                         )
                     ) {
+                        val snoozeRemainingMillis = snoozedAlarm
+                            ?.takeIf { it.alarmId == alarm.id && it.snoozeUntilMillis > nowMillis }
+                            ?.let { it.snoozeUntilMillis - nowMillis }
+                        val isAlarmSnoozed = snoozeRemainingMillis != null
                         AlarmCard(
                             alarm = alarm,
                             use24Hour = use24Hour,
                             now = now,
+                            snoozeRemainingMillis = snoozeRemainingMillis,
                             onClick = {
                                 container.haptics.buttonClick()
-                                editingAlarm = alarm
-                                showEditor = true
+                                if (isAlarmSnoozed) {
+                                    showSnoozedLockedDialog = true
+                                } else {
+                                    editingAlarm = alarm
+                                    showEditor = true
+                                }
                             },
                             onToggle = { enabled ->
                                 container.haptics.buttonClick()
                                 scope.launch {
+                                    val activeSnooze = container.userPreferences.getSnoozedAlarmStateOnce()
+                                    val lockedBySnooze = activeSnooze != null &&
+                                        activeSnooze.alarmId == alarm.id &&
+                                        activeSnooze.snoozeUntilMillis > System.currentTimeMillis()
+                                    if (!enabled && lockedBySnooze) {
+                                        showSnoozedLockedDialog = true
+                                        return@launch
+                                    }
                                     if (enabled) {
                                         alarmDao.setEnabled(alarm.id, true)
                                         container.alarmScheduler.schedule(alarm.copy(isEnabled = true))
@@ -313,6 +336,14 @@ fun AlarmListScreen(
                             onToggleSkipNext = {
                                 container.haptics.buttonClick()
                                 scope.launch {
+                                    val activeSnooze = container.userPreferences.getSnoozedAlarmStateOnce()
+                                    val lockedBySnooze = activeSnooze != null &&
+                                        activeSnooze.alarmId == alarm.id &&
+                                        activeSnooze.snoozeUntilMillis > System.currentTimeMillis()
+                                    if (lockedBySnooze) {
+                                        showSnoozedLockedDialog = true
+                                        return@launch
+                                    }
                                     val nextSkip = !alarm.skipNextOccurrence
                                     alarmDao.setSkipNextOccurrence(alarm.id, nextSkip)
                                     if (alarm.isEnabled) {
@@ -324,7 +355,11 @@ fun AlarmListScreen(
                             },
                             onDelete = {
                                 container.haptics.buttonClick()
-                                alarmPendingDelete = alarm
+                                if (isAlarmSnoozed) {
+                                    showSnoozedLockedDialog = true
+                                } else {
+                                    alarmPendingDelete = alarm
+                                }
                             }
                         )
                     }
@@ -425,6 +460,14 @@ fun AlarmListScreen(
                                 alarmPendingDelete = null
                                 container.haptics.buttonClick()
                                 scope.launch {
+                                    val activeSnooze = container.userPreferences.getSnoozedAlarmStateOnce()
+                                    if (activeSnooze != null &&
+                                        activeSnooze.alarmId == alarm.id &&
+                                        activeSnooze.snoozeUntilMillis > System.currentTimeMillis()
+                                    ) {
+                                        showSnoozedLockedDialog = true
+                                        return@launch
+                                    }
                                     container.alarmScheduler.cancel(alarm.id)
                                     alarmDao.delete(alarm)
                                 }
@@ -439,6 +482,18 @@ fun AlarmListScreen(
         }
     }
 
+    if (showSnoozedLockedDialog) {
+        FalarmyConfirmDialog(
+            title = "Alarm is snoozed",
+            message = "A snoozed alarm cannot be turned off, edited, or deleted until it rings again and is dismissed.",
+            confirmLabel = "OK",
+            dismissLabel = "Close",
+            icon = Icons.Outlined.Schedule,
+            onConfirm = { showSnoozedLockedDialog = false },
+            onDismiss = { showSnoozedLockedDialog = false }
+        )
+    }
+
     if (showEditor) {
         AlarmEditorSheet(
             initialAlarm = editingAlarm,
@@ -447,6 +502,15 @@ fun AlarmListScreen(
             onSave = { saved ->
                 showEditor = false
                 scope.launch {
+                    val activeSnooze = container.userPreferences.getSnoozedAlarmStateOnce()
+                    if (saved.id != 0L &&
+                        activeSnooze != null &&
+                        activeSnooze.alarmId == saved.id &&
+                        activeSnooze.snoozeUntilMillis > System.currentTimeMillis()
+                    ) {
+                        showSnoozedLockedDialog = true
+                        return@launch
+                    }
                     val id = alarmDao.upsert(saved)
                     val resolved = if (saved.id == 0L) saved.copy(id = id) else saved
                     if (resolved.isEnabled) {
@@ -460,6 +524,14 @@ fun AlarmListScreen(
                 { toDelete ->
                     showEditor = false
                     scope.launch {
+                        val activeSnooze = container.userPreferences.getSnoozedAlarmStateOnce()
+                        if (activeSnooze != null &&
+                            activeSnooze.alarmId == toDelete.id &&
+                            activeSnooze.snoozeUntilMillis > System.currentTimeMillis()
+                        ) {
+                            showSnoozedLockedDialog = true
+                            return@launch
+                        }
                         container.alarmScheduler.cancel(toDelete.id)
                         alarmDao.delete(toDelete)
                     }
@@ -571,12 +643,14 @@ private fun AlarmCard(
     alarm: AlarmEntity,
     use24Hour: Boolean,
     now: ZonedDateTime,
+    snoozeRemainingMillis: Long? = null,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDuplicate: () -> Unit,
     onToggleSkipNext: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val isSnoozed = snoozeRemainingMillis != null
     var menuExpanded by remember { mutableStateOf(false) }
     val missions = remember(alarm.missionsJson) { MissionRunner.parseMissions(alarm.missionsJson) }
     val repeatSummary = remember(alarm.repeatDaysBitmask, alarm.skipNextOccurrence) {
@@ -679,7 +753,32 @@ private fun AlarmCard(
                         }
                     }
                 }
-                if (timeUntilText != null) {
+                if (snoozeRemainingMillis != null) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.90f),
+                        modifier = Modifier.padding(top = 4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Schedule,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "Snoozed · ${TimerEngine.formatDuration(snoozeRemainingMillis)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
+                    }
+                } else if (timeUntilText != null) {
                     Text(
                         text = timeUntilText,
                         style = MaterialTheme.typography.bodySmall,
@@ -742,6 +841,7 @@ private fun AlarmCard(
                         )
                         if (alarm.repeatDaysBitmask != 0) {
                             DropdownMenuItem(
+                                enabled = !isSnoozed,
                                 text = {
                                     Text(if (alarm.skipNextOccurrence) "Resume next" else "Skip next")
                                 },
@@ -758,12 +858,26 @@ private fun AlarmCard(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            enabled = !isSnoozed,
+                            text = {
+                                Text(
+                                    "Delete",
+                                    color = if (isSnoozed) {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    }
+                                )
+                            },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Outlined.Delete,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error
+                                    tint = if (isSnoozed) {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    }
                                 )
                             },
                             onClick = {
@@ -774,7 +888,8 @@ private fun AlarmCard(
                     }
                 }
                 Switch(
-                    checked = alarm.isEnabled,
+                    checked = if (isSnoozed) true else alarm.isEnabled,
+                    enabled = !isSnoozed,
                     onCheckedChange = onToggle
                 )
             }

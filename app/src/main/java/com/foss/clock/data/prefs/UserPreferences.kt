@@ -17,6 +17,12 @@ private val Context.userPrefsDataStore: DataStore<Preferences> by preferencesDat
     name = "falarmy_prefs"
 )
 
+data class SnoozedAlarmState(
+    val alarmId: Long,
+    val snoozeUntilMillis: Long,
+    val snoozeCount: Int
+)
+
 class UserPreferences(deviceProtectedContext: Context) {
     private val dataStore = deviceProtectedContext.userPrefsDataStore
 
@@ -68,9 +74,26 @@ class UserPreferences(deviceProtectedContext: Context) {
         prefs[KEY_ACTIVE_MISSION_INDEX] ?: 0
     }
 
+    val snoozedAlarmState: Flow<SnoozedAlarmState?> = dataStore.data.map { prefs ->
+        val alarmId = prefs[KEY_SNOOZED_ALARM_ID]
+        val untilMillis = prefs[KEY_SNOOZE_UNTIL_MILLIS] ?: 0L
+        val count = prefs[KEY_SNOOZE_COUNT] ?: 0
+        if (alarmId != null && untilMillis > 0L) {
+            SnoozedAlarmState(
+                alarmId = alarmId,
+                snoozeUntilMillis = untilMillis,
+                snoozeCount = count
+            )
+        } else {
+            null
+        }
+    }
+
     suspend fun getActiveAlarmIdOnce(): Long? = activeAlarmId.first()
 
     suspend fun getActiveMissionIndexOnce(): Int = activeMissionIndex.first()
+
+    suspend fun getSnoozedAlarmStateOnce(): SnoozedAlarmState? = snoozedAlarmState.first()
 
     suspend fun getForceSpeakerForAlarmsOnce(): Boolean = forceSpeakerForAlarms.first()
 
@@ -97,6 +120,26 @@ class UserPreferences(deviceProtectedContext: Context) {
         dataStore.edit { prefs ->
             prefs.remove(KEY_ACTIVE_ALARM_ID)
             prefs.remove(KEY_ACTIVE_MISSION_INDEX)
+        }
+    }
+
+    suspend fun setSnoozedAlarmState(
+        alarmId: Long,
+        snoozeUntilMillis: Long,
+        snoozeCount: Int
+    ) {
+        dataStore.edit { prefs ->
+            prefs[KEY_SNOOZED_ALARM_ID] = alarmId
+            prefs[KEY_SNOOZE_UNTIL_MILLIS] = snoozeUntilMillis
+            prefs[KEY_SNOOZE_COUNT] = snoozeCount
+        }
+    }
+
+    suspend fun clearSnoozedAlarmState() {
+        dataStore.edit { prefs ->
+            prefs.remove(KEY_SNOOZED_ALARM_ID)
+            prefs.remove(KEY_SNOOZE_UNTIL_MILLIS)
+            prefs.remove(KEY_SNOOZE_COUNT)
         }
     }
 
@@ -156,5 +199,8 @@ class UserPreferences(deviceProtectedContext: Context) {
         val KEY_AUTO_START_PRESETS = booleanPreferencesKey("auto_start_presets")
         val KEY_ACTIVE_ALARM_ID = longPreferencesKey("active_alarm_id")
         val KEY_ACTIVE_MISSION_INDEX = intPreferencesKey("active_mission_index")
+        val KEY_SNOOZED_ALARM_ID = longPreferencesKey("snoozed_alarm_id")
+        val KEY_SNOOZE_UNTIL_MILLIS = longPreferencesKey("snooze_until_millis")
+        val KEY_SNOOZE_COUNT = intPreferencesKey("snooze_count")
     }
 }

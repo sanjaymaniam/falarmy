@@ -37,6 +37,30 @@ class BootReceiver : BroadcastReceiver() {
                         putExtra(AlarmReceiver.EXTRA_ALARM_ID, activeAlarmId)
                     }
                     context.startForegroundService(resumeIntent)
+                } else {
+                    val snoozed = container.userPreferences.getSnoozedAlarmStateOnce()
+                    if (snoozed != null) {
+                        val nowMillis = System.currentTimeMillis()
+                        if (snoozed.snoozeUntilMillis > nowMillis) {
+                            container.alarmScheduler.scheduleSnooze(
+                                alarmId = snoozed.alarmId,
+                                triggerAtMillis = snoozed.snoozeUntilMillis,
+                                snoozeCount = snoozed.snoozeCount
+                            )
+                            val resumeSnoozeIntent = Intent(context, AlarmForegroundService::class.java).apply {
+                                this.action = AlarmForegroundService.ACTION_RESUME_SNOOZE
+                            }
+                            context.startForegroundService(resumeSnoozeIntent)
+                        } else {
+                            val startIntent = Intent(context, AlarmForegroundService::class.java).apply {
+                                this.action = AlarmForegroundService.ACTION_START_ALARM
+                                putExtra(AlarmReceiver.EXTRA_ALARM_ID, snoozed.alarmId)
+                                putExtra(AlarmReceiver.EXTRA_IS_SNOOZE, true)
+                                putExtra(AlarmReceiver.EXTRA_SNOOZE_COUNT, snoozed.snoozeCount)
+                            }
+                            context.startForegroundService(startIntent)
+                        }
+                    }
                 }
             } finally {
                 pendingResult.finish()
