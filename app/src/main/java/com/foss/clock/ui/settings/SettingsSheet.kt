@@ -401,7 +401,7 @@ fun SettingsSheet(
                         }
 
                         Text(
-                            text = "Falarmy v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                            text = "Falarmy v${BuildConfig.VERSION_NAME}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
