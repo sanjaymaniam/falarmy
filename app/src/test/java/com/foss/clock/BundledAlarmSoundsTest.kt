@@ -56,6 +56,31 @@ class BundledAlarmSoundsTest {
             "Morning Jam",
             BundledAlarmSounds.describeSelection(token, mapOf(token to "Morning Jam"))
         )
-        assertEquals("Custom Tune", BundledAlarmSounds.describeSelection(token))
+        assertEquals(
+            "Missing custom tune (using default)",
+            BundledAlarmSounds.describeSelection(token)
+        )
+    }
+
+    @Test
+    fun removeToken_updatesSingleAndRandomSelections() {
+        val customToken = "custom:abcd1234_morning_jam.mp3"
+        assertNull(BundledAlarmSounds.removeToken(customToken, customToken))
+        assertEquals(
+            "bundled:sparks",
+            BundledAlarmSounds.removeToken("bundled:sparks", customToken)
+        )
+        assertEquals(
+            "random:bundled:sparks",
+            BundledAlarmSounds.removeToken("random:bundled:sparks|$customToken", customToken)
+        )
+        assertEquals(
+            "random:bundled:sparks|bundled:glow",
+            BundledAlarmSounds.removeToken(
+                "random:bundled:sparks|$customToken|bundled:glow",
+                customToken
+            )
+        )
+        assertNull(BundledAlarmSounds.removeToken("random:$customToken", customToken))
     }
 }

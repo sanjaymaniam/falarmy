@@ -74,4 +74,39 @@ class CustomMediaStoreTest {
         assertNull(CustomMediaStore.resolveAudioFile(context, "custom:sub/track.mp3"))
         assertNull(CustomMediaStore.resolveAudioFile(context, "bundled:sparks"))
     }
+
+    @Test
+    fun listAudioTracks_prunesExternallyDeletedEntriesFromIndex() {
+        val tempSource = File.createTempFile("external_del", ".mp3", context.cacheDir).apply {
+            writeBytes(byteArrayOf(1, 2, 3))
+        }
+        try {
+            val track = CustomMediaStore.importAudio(context, Uri.fromFile(tempSource)).getOrThrow()
+            val backingFile = CustomMediaStore.resolveAudioFile(context, track.uriToken)
+            assertNotNull(backingFile)
+
+            assertTrue(backingFile!!.delete())
+            assertTrue(CustomMediaStore.listAudioTracks(context).isEmpty())
+
+            val indexFile = File(CustomMediaStore.audioDir(context), "index.json")
+            assertEquals("[]", indexFile.readText().trim())
+        } finally {
+            tempSource.delete()
+        }
+    }
+
+    @Test
+    fun resolvePlaybackUri_skipsDeletedCustomTrackInRandomSelection() {
+        val missingCustom = "custom:does_not_exist.mp3"
+        val selection = "random:$missingCustom|bundled:sparks"
+        repeat(20) { seed ->
+            val resolved = BundledAlarmSounds.resolvePlaybackUri(
+                context,
+                selection,
+                kotlin.random.Random(seed)
+            )
+            assertEquals("android.resource", resolved.scheme)
+            assertTrue(resolved.toString().endsWith("/${R.raw.sparks}"))
+        }
+    }
 }

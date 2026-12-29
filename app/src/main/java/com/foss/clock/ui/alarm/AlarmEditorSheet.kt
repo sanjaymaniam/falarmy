@@ -169,7 +169,9 @@ fun AlarmEditorSheet(
     onDelete: ((AlarmEntity) -> Unit)? = null
 ) {
     val context = LocalContext.current
-    val prefs = (context.applicationContext as ClockApplication).container.userPreferences
+    val appContainer = (context.applicationContext as ClockApplication).container
+    val prefs = appContainer.userPreferences
+    val alarmDao = appContainer.database.alarmDao()
     val use24HourPref by prefs.use24HourFormat.collectAsStateWithLifecycle(initialValue = false)
     val forceSpeaker by prefs.forceSpeakerForAlarms.collectAsStateWithLifecycle(initialValue = true)
     val scope = rememberCoroutineScope()
@@ -1302,17 +1304,17 @@ fun AlarmEditorSheet(
                 scope.launch {
                     withContext(Dispatchers.IO) {
                         CustomMediaStore.deleteAudioTrack(context, token)
+                        alarmDao.getAll().forEach { saved ->
+                            val updated = BundledAlarmSounds.removeToken(saved.ringtoneUri, token)
+                            if (updated != saved.ringtoneUri) {
+                                alarmDao.upsert(saved.copy(ringtoneUri = updated))
+                            }
+                        }
                     }
                     customTracks = withContext(Dispatchers.IO) {
                         CustomMediaStore.listAudioTracks(context)
                     }
-                    val current = BundledAlarmSounds.parseSelection(ringtoneUri)
-                    if (token in current.uris) {
-                        ringtoneUri = BundledAlarmSounds.encodeSelection(
-                            current.uris.filterNot { it == token },
-                            isRandom = current.isRandom
-                        )
-                    }
+                    ringtoneUri = BundledAlarmSounds.removeToken(ringtoneUri, token)
                 }
             },
             onDismiss = {
@@ -2218,8 +2220,15 @@ private fun AlarmSoundPickerDialog(
     var randomMode by remember { mutableStateOf(initialSelection.isRandom) }
     var previewingUri by remember { mutableStateOf<String?>(null) }
     var trackPendingDelete by remember { mutableStateOf<CustomAudioTrack?>(null) }
+    val customTrackTokens = remember(customTracks) { customTracks.map { it.uriToken }.toSet() }
     val selectedUris = remember {
-        mutableStateListOf<String>().apply { addAll(initialSelection.uris) }
+        mutableStateListOf<String>().apply {
+            addAll(
+                initialSelection.uris.filter { uri ->
+                    !uri.startsWith(CustomAudioTrack.CUSTOM_AUDIO_PREFIX) || uri in customTrackTokens
+                }
+            )
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -2616,7 +2625,9 @@ private fun AlarmSoundPickerDialog(
         AlertDialog(
             onDismissRequest = { trackPendingDelete = null },
             title = { Text("Delete custom tune?") },
-            text = { Text("\"${pendingTrack.title}\" will be permanently removed from your imported tunes.") },
+            text = {
+                Text("\"${pendingTrack.title}\" will be permanently deleted. Any alarms using it will remove it and fall back to your remaining sounds or the default alarm tone.")
+            },
             confirmButton = {
                 TextButton(
                     onClick = {

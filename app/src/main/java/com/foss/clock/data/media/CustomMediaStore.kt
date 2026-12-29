@@ -59,8 +59,12 @@ object CustomMediaStore {
         if (!indexFile.exists()) return emptyList()
         return runCatching {
             val decoded = json.decodeFromString<List<CustomAudioTrack>>(indexFile.readText())
-            decoded.filter { File(dir, it.fileName).exists() }
+            val existing = decoded.filter { File(dir, it.fileName).exists() }
                 .sortedByDescending { it.addedAtMillis }
+            if (existing.size != decoded.size) {
+                runCatching { indexFile.writeText(json.encodeToString(existing)) }
+            }
+            existing
         }.getOrDefault(emptyList())
     }
 

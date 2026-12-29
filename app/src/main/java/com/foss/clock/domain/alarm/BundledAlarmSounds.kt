@@ -134,7 +134,7 @@ object BundledAlarmSounds {
         }
         customTitles[single]?.let { return it }
         if (single.startsWith(CustomAudioTrack.CUSTOM_AUDIO_PREFIX)) {
-            return "Custom Tune"
+            return "Missing custom tune (using default)"
         }
         return "Custom Audio File"
     }
@@ -149,8 +149,31 @@ object BundledAlarmSounds {
         }
     }
 
+    fun removeToken(ringtoneUri: String?, tokenToRemove: String): String? {
+        val selection = parseSelection(ringtoneUri)
+        if (tokenToRemove !in selection.uris) return ringtoneUri
+        return encodeSelection(
+            selection.uris.filterNot { it == tokenToRemove },
+            isRandom = selection.isRandom
+        )
+    }
+
     fun resolvePlaybackUri(context: Context, ringtoneUri: String?, random: Random = Random.Default): Uri {
-        val picked = pickToken(ringtoneUri, random)
+        val selection = parseSelection(ringtoneUri)
+        val available = selection.uris.filter { token ->
+            if (token.startsWith(CustomAudioTrack.CUSTOM_AUDIO_PREFIX)) {
+                CustomMediaStore.resolveAudioFile(context, token) != null
+            } else {
+                true
+            }
+        }
+        val picked = if (available.isEmpty()) {
+            null
+        } else if (selection.isRandom || available.size > 1) {
+            available[random.nextInt(available.size)]
+        } else {
+            available.first()
+        }
         if (picked != null) {
             val bundled = findByToken(picked)
             if (bundled != null) {
