@@ -1,0 +1,5 @@
+What's new in v0.1.5:
+- Modernized all screens with frosted glass surfaces, airy atmospheric theme, floating bottom navigation bar, and snappy animations
+- Standardized semantic buttons and confirmation dialogs across alarm, timer, ringing, and settings screens
+- Fixed deleted custom alarm tune handling and scrubbing
+- Simplified the app version label in General settings to omit the version code
