@@ -1,0 +1,4 @@
+What's new in v0.1.6:
+- Added a floating snooze overlay pill showing the snooze count and live countdown until the next alarm ring (with an ongoing countdown notification fallback)
+- Prevented snoozing from being used as a loophole to turn off alarms: snoozed alarms cannot be toggled off, edited, skipped, or deleted until they ring and are dismissed
+- Isolated snooze PendingIntents from regular alarm schedules and persisted snooze state across process restarts and reboots
