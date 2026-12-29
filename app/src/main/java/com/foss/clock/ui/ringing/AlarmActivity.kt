@@ -63,6 +63,7 @@ import com.foss.clock.service.RingingState
 import com.foss.clock.service.TimerExpiredState
 import com.foss.clock.service.TimerForegroundService
 import com.foss.clock.ui.theme.AccentPreset
+import com.foss.clock.ui.theme.AtmosphericBackground
 import com.foss.clock.ui.theme.FalarmyTheme
 import com.foss.clock.ui.theme.PixelHaptics
 import com.foss.clock.ui.theme.ThemeMode
@@ -116,7 +117,7 @@ class AlarmActivity : ComponentActivity() {
 
         setContent {
             val prefs = (application as ClockApplication).container.userPreferences
-            val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "LILAC")
+            val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "OCHRE")
             val themeModeName by prefs.themeModeName.collectAsStateWithLifecycle(initialValue = "SYSTEM")
             val themeMode = ThemeMode.fromName(themeModeName)
             val isDark = when (themeMode) {
@@ -166,9 +167,8 @@ class AlarmActivity : ComponentActivity() {
                 themeMode = themeMode,
                 accentPreset = AccentPreset.fromName(accentName)
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                AtmosphericBackground(
+                    orbShiftProgress = if (ringingState.missionAudio.inMission) 0.7f else 0.2f
                 ) {
                     if (ringingState.isRinging) {
                         var lastInteractionSentAt by remember { mutableLongStateOf(0L) }

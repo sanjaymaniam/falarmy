@@ -85,9 +85,9 @@ class MiniTimerOverlay(
         fun dp(value: Int): Int = (value * density).toInt()
 
         val pillBackground = GradientDrawable().apply {
-            setColor(Color.parseColor("#EE161618"))
+            setColor(Color.parseColor("#CC1B2230"))
             cornerRadius = dp(28).toFloat()
-            setStroke(dp(1), Color.parseColor("#40C49BFF"))
+            setStroke(dp(1), Color.parseColor("#4DFFFFFF"))
         }
 
         val container = LinearLayout(context).apply {

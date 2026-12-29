@@ -42,6 +42,7 @@ import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.NfcMatcher
 import com.foss.clock.domain.mission.findActivity
 import com.foss.clock.ui.theme.DestructiveRed
+import com.foss.clock.ui.theme.FalarmyMotion
 import com.foss.clock.ui.theme.PixelHaptics
 import kotlinx.coroutines.delay
 
@@ -112,7 +113,7 @@ fun NfcMissionScreen(
 
     val ringColor by animateColorAsState(
         targetValue = if (wrongTagError) DestructiveRed else MaterialTheme.colorScheme.primary,
-        animationSpec = tween(150),
+        animationSpec = FalarmyMotion.ColorCrossfadeTween,
         label = "nfc_ring"
     )
 

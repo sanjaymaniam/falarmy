@@ -27,7 +27,17 @@ val OchreDarkContainer = Color(0xFF5A4E22)
 
 val LilacAccent = Color(0xFFC49BFF)
 val VioletAccent = Color(0xFF6E56CF)
-val DestructiveRed = Color(0xFFD93025)
+val DestructiveRed = Color(0xFFD94A4A)
+
+val ErrorDark = Color(0xFFF28B82)
+val OnErrorDark = Color(0xFF410E0B)
+val ErrorContainerDark = Color(0xFF3A1F21)
+val OnErrorContainerDark = Color(0xFFF9B8B2)
+
+val ErrorLight = Color(0xFFB3261E)
+val OnErrorLight = Color.White
+val ErrorContainerLight = Color(0xFFF9E5E3)
+val OnErrorContainerLight = Color(0xFF8C1D18)
 
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),

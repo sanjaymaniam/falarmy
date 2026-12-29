@@ -5,6 +5,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +50,10 @@ import com.foss.clock.domain.mission.MathGenerator
 import com.foss.clock.domain.mission.MathProblem
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.ui.theme.DestructiveRed
+import com.foss.clock.ui.theme.FalarmyMotion
 import com.foss.clock.ui.theme.PixelHaptics
+import com.foss.clock.ui.theme.frostedGlass
+import com.foss.clock.ui.theme.snappyPressScale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -103,8 +108,8 @@ fun MathChallengeContent(
     }
 
     val borderColor by animateColorAsState(
-        targetValue = if (isErrorFlash) DestructiveRed else MaterialTheme.colorScheme.outline,
-        animationSpec = tween(150),
+        targetValue = if (isErrorFlash) DestructiveRed else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+        animationSpec = FalarmyMotion.ColorCrossfadeTween,
         label = "math_input_border"
     )
 
@@ -158,8 +163,9 @@ fun MathChallengeContent(
             Text(
                 text = problem.expression,
                 style = TextStyle(
-                    fontSize = 44.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 48.sp,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = (-1.2).sp,
                     color = MaterialTheme.colorScheme.onBackground,
                     fontFeatureSettings = "tnum"
                 )
@@ -170,16 +176,23 @@ fun MathChallengeContent(
                     .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
                     .fillMaxWidth(0.75f)
                     .height(68.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .border(2.dp, borderColor, RoundedCornerShape(18.dp)),
+                    .frostedGlass(
+                        shape = RoundedCornerShape(22.dp),
+                        fillAlpha = 0.56f,
+                        shadowElevation = 0.dp
+                    )
+                    .border(
+                        width = if (isErrorFlash) 2.dp else 1.dp,
+                        color = borderColor,
+                        shape = RoundedCornerShape(22.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = input.ifEmpty { "—" },
                     style = TextStyle(
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.Light,
                         color = if (input.isEmpty()) {
                             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                         } else {
@@ -309,16 +322,30 @@ private fun KeypadButton(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.height(64.dp),
-        shape = RoundedCornerShape(20.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface
-        )
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .height(64.dp)
+            .snappyPressScale(interaction, pressedScale = 0.90f)
+            .frostedGlass(
+                shape = RoundedCornerShape(22.dp),
+                fillAlpha = 0.56f,
+                shadowElevation = 0.dp
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        content()
+        androidx.compose.material3.LocalContentColor.let {
+            androidx.compose.runtime.CompositionLocalProvider(
+                it provides MaterialTheme.colorScheme.onSurface
+            ) {
+                content()
+            }
+        }
     }
 }
 

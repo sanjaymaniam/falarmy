@@ -1,8 +1,10 @@
 package com.foss.clock.ui.timer
 
 import android.os.SystemClock
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -23,14 +26,10 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,10 +50,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.foss.clock.data.db.ActiveTimerEntity
 import com.foss.clock.domain.timer.TimerEngine
-import com.foss.clock.ui.theme.DestructiveRed
+import com.foss.clock.ui.theme.FalarmyButtons
+import com.foss.clock.ui.theme.FalarmyMotion
 import com.foss.clock.ui.theme.PixelHaptics
+import com.foss.clock.ui.theme.frostedGlass
+import com.foss.clock.ui.theme.snappyPressScale
 
 @Composable
 fun TimerActiveScreen(
@@ -120,19 +123,41 @@ fun TimerActiveScreen(
                 ) {
                     items(timers, key = { it.id }) { timer ->
                         val rem = TimerEngine.computeRemainingMillis(timer, SystemClock.elapsedRealtime())
-                        FilterChip(
-                            selected = timer.id == active.id,
-                            onClick = {
-                                haptics.buttonClick()
-                                onSelectTimer(timer.id)
-                            },
-                            label = {
-                                Text(
-                                    text = timer.label.ifBlank { TimerEngine.formatDuration(rem) },
-                                    style = TextStyle(fontFeatureSettings = "tnum")
-                                )
-                            }
+                        val isSelected = timer.id == active.id
+                        val chipInteraction = remember { MutableInteractionSource() }
+                        val textColor by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            animationSpec = FalarmyMotion.ColorCrossfadeTween,
+                            label = "timerChipColor"
                         )
+                        Box(
+                            modifier = Modifier
+                                .snappyPressScale(chipInteraction, pressedScale = 0.92f)
+                                .frostedGlass(
+                                    shape = CircleShape,
+                                    fillAlpha = if (isSelected) 0.78f else 0.44f,
+                                    shadowElevation = 0.dp,
+                                    accentTint = if (isSelected) MaterialTheme.colorScheme.primaryContainer else null
+                                )
+                                .clickable(
+                                    interactionSource = chipInteraction,
+                                    indication = null,
+                                    onClick = {
+                                        haptics.buttonClick()
+                                        onSelectTimer(timer.id)
+                                    }
+                                )
+                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = timer.label.ifBlank { TimerEngine.formatDuration(rem) },
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = textColor
+                            )
+                        }
                     }
                 }
             } else {
@@ -208,114 +233,205 @@ fun TimerActiveScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                OutlinedButton(
-                    onClick = {
-                        haptics.buttonClick()
-                        onAddOneMinute(active.id)
-                    },
-                    shape = RoundedCornerShape(20.dp)
+                val plusOneInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .snappyPressScale(plusOneInteraction, pressedScale = 0.92f)
+                        .frostedGlass(
+                            shape = RoundedCornerShape(22.dp),
+                            fillAlpha = 0.64f,
+                            shadowElevation = 4.dp,
+                            borderWidth = 1.dp
+                        )
+                        .clickable(
+                            interactionSource = plusOneInteraction,
+                            indication = null,
+                            onClick = {
+                                haptics.buttonClick()
+                                onAddOneMinute(active.id)
+                            }
+                        )
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text("+1:00", style = TextStyle(fontFeatureSettings = "tnum"))
+                    Text(
+                        text = "+1:00",
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
 
-            // Bottom Action Row: Delete | Pause / Resume
+            // Bottom Action Row: Cancel (tonal red) | Pause (neutral glass) / Resume (accent)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Button(
-                    onClick = {
-                        haptics.buttonClick()
-                        onDelete(active.id)
-                    },
+                val cancelInteraction = remember { MutableInteractionSource() }
+                val cancelContentColor = FalarmyButtons.destructiveTonalContent()
+                Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(58.dp),
-                    shape = RoundedCornerShape(29.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    )
+                        .height(58.dp)
+                        .snappyPressScale(cancelInteraction, pressedScale = 0.94f)
+                        .frostedGlass(
+                            shape = CircleShape,
+                            fillAlpha = 0.72f,
+                            shadowElevation = 0.dp,
+                            accentTint = FalarmyButtons.destructiveTonalTint()
+                        )
+                        .clickable(
+                            interactionSource = cancelInteraction,
+                            indication = null,
+                            onClick = {
+                                haptics.buttonClick()
+                                onDelete(active.id)
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = null,
-                        modifier = Modifier.padding(end = 6.dp)
-                    )
-                    Text("Delete", style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = null,
+                            tint = cancelContentColor,
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
+                        Text(
+                            text = "Cancel",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = cancelContentColor
+                        )
+                    }
                 }
 
-                Button(
-                    onClick = {
-                        haptics.buttonClick()
-                        if (active.isRunning) onPause(active.id) else onResume(active.id)
+                val toggleInteraction = remember { MutableInteractionSource() }
+                val toggleTint by animateColorAsState(
+                    targetValue = if (active.isRunning) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    } else {
+                        accentColor
                     },
+                    animationSpec = FalarmyMotion.ColorCrossfadeTween,
+                    label = "timerToggleColor"
+                )
+                Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(58.dp),
-                    shape = RoundedCornerShape(29.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (active.isRunning) DestructiveRed else accentColor,
-                        contentColor = if (active.isRunning) Color.White else MaterialTheme.colorScheme.onPrimary
-                    )
+                        .height(58.dp)
+                        .snappyPressScale(toggleInteraction, pressedScale = 0.94f)
+                        .frostedGlass(
+                            shape = CircleShape,
+                            fillAlpha = if (active.isRunning) 0.62f else 0.88f,
+                            shadowElevation = 0.dp,
+                            accentTint = if (active.isRunning) null else toggleTint
+                        )
+                        .clickable(
+                            interactionSource = toggleInteraction,
+                            indication = null,
+                            onClick = {
+                                haptics.buttonClick()
+                                if (active.isRunning) onPause(active.id) else onResume(active.id)
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = if (active.isRunning) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.padding(end = 6.dp)
-                    )
-                    Text(
-                        text = if (active.isRunning) "Pause" else "Resume",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    val fg = if (active.isRunning) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onPrimary
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (active.isRunning) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                            contentDescription = null,
+                            tint = fg,
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
+                        Text(
+                            text = if (active.isRunning) "Pause" else "Resume",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = fg
+                        )
+                    }
                 }
             }
         }
 
-        FloatingActionButton(
-            onClick = {
-                haptics.buttonClick()
-                onAddNewTimer()
-            },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
+        val addInteraction = remember { MutableInteractionSource() }
+        Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(16.dp)
                 .size(44.dp)
+                .snappyPressScale(addInteraction, pressedScale = 0.88f)
+                .frostedGlass(
+                    shape = CircleShape,
+                    fillAlpha = 0.62f,
+                    shadowElevation = 4.dp
+                )
+                .clickable(
+                    interactionSource = addInteraction,
+                    indication = null,
+                    onClick = {
+                        haptics.buttonClick()
+                        onAddNewTimer()
+                    }
+                ),
+            contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Outlined.Add, contentDescription = "Add timer")
+            Icon(
+                imageVector = Icons.Outlined.Add,
+                contentDescription = "Add timer",
+                tint = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 
     if (showRenameDialog) {
         var text by remember(active.label) { mutableStateOf(active.label) }
-        AlertDialog(
-            onDismissRequest = { showRenameDialog = false },
-            title = { Text("Rename Timer") },
-            text = {
+        Dialog(onDismissRequest = { showRenameDialog = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .frostedGlass(
+                        shape = RoundedCornerShape(28.dp),
+                        fillAlpha = 0.86f,
+                        shadowElevation = 10.dp
+                    )
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = "Rename Timer",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
                     label = { Text("Label") },
-                    singleLine = true
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
                 )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onRename(active.id, text.trim())
-                        showRenameDialog = false
-                    }
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) { Text("Cancel") }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = { showRenameDialog = false }) { Text("Cancel") }
+                    Button(
+                        onClick = {
+                            onRename(active.id, text.trim())
+                            showRenameDialog = false
+                        }
+                    ) { Text("Save") }
+                }
             }
-        )
+        }
     }
 }

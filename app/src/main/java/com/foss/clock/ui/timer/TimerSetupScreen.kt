@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Backspace
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,7 +56,10 @@ import androidx.compose.ui.unit.sp
 import com.foss.clock.data.db.TimerPresetEntity
 import com.foss.clock.domain.timer.TimerEngine
 import com.foss.clock.ui.common.MicrowaveTimeState
+import com.foss.clock.ui.theme.FalarmyButtons
+import com.foss.clock.ui.theme.FalarmyConfirmDialog
 import com.foss.clock.ui.theme.PixelHaptics
+import com.foss.clock.ui.theme.frostedGlass
 import com.foss.clock.ui.theme.snappyPressScale
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import kotlinx.coroutines.launch
@@ -88,11 +93,16 @@ fun TimerSetupScreen(
     ) {
         Spacer(modifier = Modifier.height(8.dp))
 
-        // 3-Column Infinite Wheel Picker in an airy soft card
-        androidx.compose.material3.Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f),
-            modifier = Modifier.fillMaxWidth()
+        // 3-Column Infinite Wheel Picker in a frosted glass card with center selection lens
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .frostedGlass(
+                    shape = RoundedCornerShape(32.dp),
+                    fillAlpha = 0.62f,
+                    shadowElevation = 6.dp,
+                    borderWidth = 1.dp
+                )
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -109,41 +119,59 @@ fun TimerSetupScreen(
                     Text("Seconds", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    WheelColumn(
-                        value = hours,
-                        rangeSize = 100,
-                        haptics = haptics,
-                        onValueChange = { hours = it },
-                        onCenterClick = { showDirectEntry = true }
+                    // Subtle frosted selection lens behind the active center row
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp)
+                            .height(64.dp)
+                            .frostedGlass(
+                                shape = RoundedCornerShape(20.dp),
+                                fillAlpha = 0.50f,
+                                shadowElevation = 0.dp,
+                                borderWidth = 1.dp
+                            )
                     )
-                    Text(
-                        text = ":",
-                        style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.ExtraLight, color = MaterialTheme.colorScheme.onSurfaceVariant),
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-                    WheelColumn(
-                        value = minutes,
-                        rangeSize = 60,
-                        haptics = haptics,
-                        onValueChange = { minutes = it },
-                        onCenterClick = { showDirectEntry = true }
-                    )
-                    Text(
-                        text = ":",
-                        style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.ExtraLight, color = MaterialTheme.colorScheme.onSurfaceVariant),
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-                    WheelColumn(
-                        value = seconds,
-                        rangeSize = 60,
-                        haptics = haptics,
-                        onValueChange = { seconds = it },
-                        onCenterClick = { showDirectEntry = true }
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        WheelColumn(
+                            value = hours,
+                            rangeSize = 100,
+                            haptics = haptics,
+                            onValueChange = { hours = it },
+                            onCenterClick = { showDirectEntry = true }
+                        )
+                        Text(
+                            text = ":",
+                            style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.ExtraLight, color = MaterialTheme.colorScheme.onSurfaceVariant),
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                        WheelColumn(
+                            value = minutes,
+                            rangeSize = 60,
+                            haptics = haptics,
+                            onValueChange = { minutes = it },
+                            onCenterClick = { showDirectEntry = true }
+                        )
+                        Text(
+                            text = ":",
+                            style = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.ExtraLight, color = MaterialTheme.colorScheme.onSurfaceVariant),
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                        WheelColumn(
+                            value = seconds,
+                            rangeSize = 60,
+                            haptics = haptics,
+                            onValueChange = { seconds = it },
+                            onCenterClick = { showDirectEntry = true }
+                        )
+                    }
                 }
             }
         }
@@ -159,9 +187,13 @@ fun TimerSetupScreen(
                 Box(
                     modifier = Modifier
                         .size(84.dp)
-                        .snappyPressScale(presetInteraction, pressedScale = 0.92f)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f))
+                        .snappyPressScale(presetInteraction, pressedScale = 0.90f)
+                        .frostedGlass(
+                            shape = CircleShape,
+                            fillAlpha = 0.64f,
+                            shadowElevation = 4.dp,
+                            borderWidth = 1.dp
+                        )
                         .combinedClickable(
                             interactionSource = presetInteraction,
                             indication = null,
@@ -273,25 +305,22 @@ fun TimerSetupScreen(
     }
 
     longPressedPreset?.let { preset ->
-        AlertDialog(
-            onDismissRequest = { longPressedPreset = null },
-            title = { Text(preset.label.ifBlank { TimerEngine.formatFullHms(preset.durationMillis) }) },
-            text = { Text("Edit or delete this preset timer?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        longPressedPreset = null
-                        onEditPreset(preset)
-                    }
-                ) { Text("Edit") }
+        FalarmyConfirmDialog(
+            title = preset.label.ifBlank { TimerEngine.formatFullHms(preset.durationMillis) },
+            message = "Edit or delete this preset timer?",
+            confirmLabel = "Edit",
+            dismissLabel = "Delete",
+            icon = Icons.Outlined.Timer,
+            isDestructiveConfirm = false,
+            isDestructiveDismiss = true,
+            onConfirm = {
+                longPressedPreset = null
+                onEditPreset(preset)
             },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        longPressedPreset = null
-                        onDeletePreset(preset)
-                    }
-                ) { Text("Delete") }
+            onDismiss = { longPressedPreset = null },
+            onDismissButtonClick = {
+                longPressedPreset = null
+                onDeletePreset(preset)
             }
         )
     }
@@ -396,10 +425,25 @@ private fun DirectTimeEntryDialog(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Enter Duration") },
-        text = {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .frostedGlass(
+                    shape = RoundedCornerShape(30.dp),
+                    fillAlpha = 0.88f,
+                    shadowElevation = 14.dp
+                )
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = "Enter Duration",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -494,19 +538,34 @@ private fun DirectTimeEntryDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val (normH, normM, normS) = state.normalizedHms()
-                    onConfirm(normH, normM, normS)
-                }
-            ) { Text("Set") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Button(
+                    onClick = onDismiss,
+                    shape = CircleShape,
+                    colors = FalarmyButtons.secondaryColors(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) { Text("Cancel") }
+                Button(
+                    onClick = {
+                        val (normH, normM, normS) = state.normalizedHms()
+                        onConfirm(normH, normM, normS)
+                    },
+                    shape = CircleShape,
+                    colors = FalarmyButtons.primaryColors(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) { Text("Set") }
+            }
         }
-    )
+    }
 }
 
 @Composable

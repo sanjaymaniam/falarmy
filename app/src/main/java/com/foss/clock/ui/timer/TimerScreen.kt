@@ -16,7 +16,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,6 +29,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +55,7 @@ import com.foss.clock.data.db.TimerPresetEntity
 import com.foss.clock.service.TimerForegroundService
 import com.foss.clock.ui.common.rememberTwoDigitFieldState
 import com.foss.clock.ui.theme.FalarmyMotion
+import com.foss.clock.ui.theme.frostedGlass
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -130,10 +134,9 @@ fun TimerScreen(
         AnimatedContent(
             targetState = showSetup,
             transitionSpec = {
-                (fadeIn(animationSpec = FalarmyMotion.QuickFadeTween) +
+                (fadeIn(animationSpec = FalarmyMotion.QuickFadeInTween) +
                     scaleIn(initialScale = 0.96f, animationSpec = FalarmyMotion.SnappyFloatSpring)) togetherWith
-                    (fadeOut(animationSpec = FalarmyMotion.QuickFadeTween) +
-                        scaleOut(targetScale = 0.97f, animationSpec = FalarmyMotion.SnappyFloatSpring))
+                    fadeOut(animationSpec = FalarmyMotion.QuickFadeOutTween)
             },
             label = "timerModeTransition",
             modifier = Modifier.weight(1f)
@@ -216,76 +219,90 @@ private fun PresetEditorDialog(
     val secondFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Add Preset Timer" else "Edit Preset Timer") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { label = it },
-                    label = { Text("Label (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .frostedGlass(
+                    shape = RoundedCornerShape(28.dp),
+                    fillAlpha = 0.88f,
+                    shadowElevation = 10.dp
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TwoDigitPresetField(
-                        value = hours,
-                        label = "H",
-                        maxValue = 99,
-                        imeAction = ImeAction.Next,
-                        focusRequester = hourFocus,
-                        onValueChange = { hours = it },
-                        onAdvance = { minuteFocus.requestFocus() },
-                        modifier = Modifier.weight(1f)
-                    )
-                    TwoDigitPresetField(
-                        value = minutes,
-                        label = "M",
-                        maxValue = 59,
-                        imeAction = ImeAction.Next,
-                        focusRequester = minuteFocus,
-                        onValueChange = { minutes = it },
-                        onAdvance = { secondFocus.requestFocus() },
-                        modifier = Modifier.weight(1f)
-                    )
-                    TwoDigitPresetField(
-                        value = seconds,
-                        label = "S",
-                        maxValue = 59,
-                        imeAction = ImeAction.Done,
-                        focusRequester = secondFocus,
-                        onValueChange = { seconds = it },
-                        onAdvance = { focusManager.clearFocus() },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = if (initial == null) "Add Preset Timer" else "Edit Preset Timer",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            OutlinedTextField(
+                value = label,
+                onValueChange = { label = it },
+                label = { Text("Label (optional)") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TwoDigitPresetField(
+                    value = hours,
+                    label = "H",
+                    maxValue = 99,
+                    imeAction = ImeAction.Next,
+                    focusRequester = hourFocus,
+                    onValueChange = { hours = it },
+                    onAdvance = { minuteFocus.requestFocus() },
+                    modifier = Modifier.weight(1f)
+                )
+                TwoDigitPresetField(
+                    value = minutes,
+                    label = "M",
+                    maxValue = 59,
+                    imeAction = ImeAction.Next,
+                    focusRequester = minuteFocus,
+                    onValueChange = { minutes = it },
+                    onAdvance = { secondFocus.requestFocus() },
+                    modifier = Modifier.weight(1f)
+                )
+                TwoDigitPresetField(
+                    value = seconds,
+                    label = "S",
+                    maxValue = 59,
+                    imeAction = ImeAction.Done,
+                    focusRequester = secondFocus,
+                    onValueChange = { seconds = it },
+                    onAdvance = { focusManager.clearFocus() },
+                    modifier = Modifier.weight(1f)
+                )
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val h = (hours.toIntOrNull() ?: 0).coerceIn(0, 99)
-                    val m = (minutes.toIntOrNull() ?: 0).coerceIn(0, 59)
-                    val s = (seconds.toIntOrNull() ?: 0).coerceIn(0, 59)
-                    val totalMs = ((h * 3600L) + (m * 60L) + s) * 1000L
-                    if (totalMs > 0L) {
-                        onSave(
-                            TimerPresetEntity(
-                                id = initial?.id ?: 0L,
-                                label = label.trim(),
-                                durationMillis = totalMs,
-                                sortOrder = initial?.sortOrder ?: 0
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+                Button(
+                    onClick = {
+                        val h = (hours.toIntOrNull() ?: 0).coerceIn(0, 99)
+                        val m = (minutes.toIntOrNull() ?: 0).coerceIn(0, 59)
+                        val s = (seconds.toIntOrNull() ?: 0).coerceIn(0, 59)
+                        val totalMs = ((h * 3600L) + (m * 60L) + s) * 1000L
+                        if (totalMs > 0L) {
+                            onSave(
+                                TimerPresetEntity(
+                                    id = initial?.id ?: 0L,
+                                    label = label.trim(),
+                                    durationMillis = totalMs,
+                                    sortOrder = initial?.sortOrder ?: 0
+                                )
                             )
-                        )
+                        }
                     }
-                }
-            ) { Text("Save") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+                ) { Text("Save") }
+            }
         }
-    )
+    }
 }
 
 @Composable

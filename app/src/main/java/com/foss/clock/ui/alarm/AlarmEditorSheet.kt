@@ -9,7 +9,17 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,15 +28,18 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -138,8 +151,13 @@ import com.foss.clock.ui.ringing.AlarmRingingIdleView
 import com.foss.clock.ui.ringing.MathMissionScreen
 import com.foss.clock.ui.ringing.NfcMissionScreen
 import com.foss.clock.ui.ringing.StepMissionScreen
-import com.foss.clock.ui.theme.DestructiveRed
+import com.foss.clock.ui.theme.AtmosphericBackground
+import com.foss.clock.ui.theme.FalarmyButtons
+import com.foss.clock.ui.theme.FalarmyConfirmDialog
+import com.foss.clock.ui.theme.FalarmyMotion
 import com.foss.clock.ui.theme.PixelHaptics
+import com.foss.clock.ui.theme.frostedGlass
+import com.foss.clock.ui.theme.snappyPressScale
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import kotlin.math.roundToInt
@@ -225,7 +243,7 @@ fun AlarmEditorSheet(
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(1_000L)
+            delay(15_000L)
             now = ZonedDateTime.now()
         }
     }
@@ -399,9 +417,8 @@ fun AlarmEditorSheet(
         onDismissRequest = requestDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
+        AtmosphericBackground(
+            orbShiftProgress = selectedTab.ordinal / 2f
         ) {
             Column(
                 modifier = Modifier
@@ -434,7 +451,7 @@ fun AlarmEditorSheet(
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
 
                 val previewAlarm = currentEntityDraft
                 val timeUntilText = NextAlarmCalculator.formatTimeUntil(previewAlarm, now)
@@ -481,24 +498,45 @@ fun AlarmEditorSheet(
                     )
                 }
 
-                Column(
+                AnimatedContent(
+                    targetState = selectedTab,
+                    transitionSpec = {
+                        val forward = targetState.ordinal > initialState.ordinal
+                        (slideInHorizontally(animationSpec = FalarmyMotion.TabSlideInTween) { width ->
+                            if (forward) width / 10 else -width / 10
+                        } + scaleIn(
+                            initialScale = 0.988f,
+                            animationSpec = FalarmyMotion.SnappyFloatSpring
+                        ) + fadeIn(animationSpec = FalarmyMotion.QuickFadeInTween)) togetherWith
+                            (slideOutHorizontally(animationSpec = FalarmyMotion.TabSlideOutTween) { width ->
+                                if (forward) -width / 14 else width / 14
+                            } + fadeOut(animationSpec = FalarmyMotion.QuickFadeOutTween))
+                    },
+                    label = "alarmEditorTabTransition",
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
+                ) { tab ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp, vertical = 4.dp)
                         .padding(bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    when (selectedTab) {
+                    when (tab) {
                         AlarmEditorTab.Schedule -> {
                             // One-off / Repeat Schedule & Label Card
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                                    .padding(14.dp),
+                                    .frostedGlass(
+                                        shape = RoundedCornerShape(24.dp),
+                                        fillAlpha = 0.48f,
+                                        shadowElevation = 0.dp
+                                    )
+                                    .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Row(
@@ -651,9 +689,12 @@ fun AlarmEditorSheet(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                                    .padding(14.dp),
+                                    .frostedGlass(
+                                        shape = RoundedCornerShape(24.dp),
+                                        fillAlpha = 0.48f,
+                                        shadowElevation = 0.dp
+                                    )
+                                    .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
                                 Text(
@@ -777,7 +818,7 @@ fun AlarmEditorSheet(
                                         haptics.buttonClick()
                                         showDeleteConfirmDialog = true
                                     },
-                                    colors = ButtonDefaults.textButtonColors(contentColor = DestructiveRed),
+                                    colors = FalarmyButtons.destructiveTextColors(),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Icon(
@@ -797,9 +838,12 @@ fun AlarmEditorSheet(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                                    .padding(14.dp),
+                                    .frostedGlass(
+                                        shape = RoundedCornerShape(24.dp),
+                                        fillAlpha = 0.48f,
+                                        shadowElevation = 0.dp
+                                    )
+                                    .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Row(
@@ -935,10 +979,7 @@ fun AlarmEditorSheet(
                                             haptics.buttonClick()
                                             soundPreviewPlayer.stop()
                                         },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = DestructiveRed,
-                                            contentColor = Color.White
-                                        ),
+                                        colors = FalarmyButtons.secondaryColors(),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Icon(
@@ -976,9 +1017,12 @@ fun AlarmEditorSheet(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                                    .padding(14.dp),
+                                    .frostedGlass(
+                                        shape = RoundedCornerShape(24.dp),
+                                        fillAlpha = 0.48f,
+                                        shadowElevation = 0.dp
+                                    )
+                                    .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 CoverPhotoMessageSection(
@@ -1025,9 +1069,12 @@ fun AlarmEditorSheet(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                                    .padding(14.dp),
+                                    .frostedGlass(
+                                        shape = RoundedCornerShape(24.dp),
+                                        fillAlpha = 0.48f,
+                                        shadowElevation = 0.dp
+                                    )
+                                    .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Text(
@@ -1080,7 +1127,7 @@ fun AlarmEditorSheet(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(DestructiveRed.copy(alpha = 0.12f))
+                                            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f))
                                             .padding(horizontal = 12.dp, vertical = 8.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
@@ -1088,7 +1135,7 @@ fun AlarmEditorSheet(
                                         Text(
                                             text = "Physical activity permission is needed to count steps.",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = DestructiveRed,
+                                            color = MaterialTheme.colorScheme.error,
                                             modifier = Modifier.weight(1f)
                                         )
                                         TextButton(
@@ -1152,57 +1199,42 @@ fun AlarmEditorSheet(
                         }
                     }
                 }
+                }
             }
         }
     }
 
     if (showDiscardDialog) {
-        AlertDialog(
-            onDismissRequest = { showDiscardDialog = false },
-            title = { Text("Discard changes?") },
-            text = { Text("Your unsaved edits to this alarm will be lost.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDiscardDialog = false
-                        haptics.buttonClick()
-                        onDismiss()
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = DestructiveRed)
-                ) {
-                    Text("Discard")
-                }
+        FalarmyConfirmDialog(
+            title = "Discard changes?",
+            message = "Your unsaved edits to this alarm will be lost.",
+            confirmLabel = "Discard",
+            dismissLabel = "Keep editing",
+            icon = Icons.Outlined.DeleteOutline,
+            isDestructiveConfirm = true,
+            onConfirm = {
+                showDiscardDialog = false
+                haptics.buttonClick()
+                onDismiss()
             },
-            dismissButton = {
-                TextButton(onClick = { showDiscardDialog = false }) {
-                    Text("Keep editing")
-                }
-            }
+            onDismiss = { showDiscardDialog = false }
         )
     }
 
     if (showDeleteConfirmDialog && initialAlarm != null && onDelete != null) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirmDialog = false },
-            title = { Text("Delete alarm?") },
-            text = { Text("This alarm will be permanently removed and unscheduled.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirmDialog = false
-                        haptics.buttonClick()
-                        onDelete(initialAlarm)
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = DestructiveRed)
-                ) {
-                    Text("Delete")
-                }
+        FalarmyConfirmDialog(
+            title = "Delete alarm?",
+            message = "This alarm will be permanently removed and unscheduled.",
+            confirmLabel = "Delete",
+            dismissLabel = "Cancel",
+            icon = Icons.Outlined.DeleteOutline,
+            isDestructiveConfirm = true,
+            onConfirm = {
+                showDeleteConfirmDialog = false
+                haptics.buttonClick()
+                onDelete(initialAlarm)
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirmDialog = false }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { showDeleteConfirmDialog = false }
         )
     }
 
@@ -1710,41 +1742,77 @@ private fun AlarmEditorTabBar(
     selectedTab: AlarmEditorTab,
     onSelectTab: (AlarmEditorTab) -> Unit
 ) {
-    Row(
+    val tabs = AlarmEditorTab.entries
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .height(48.dp)
+            .frostedGlass(
+                shape = RoundedCornerShape(20.dp),
+                fillAlpha = 0.46f,
+                shadowElevation = 4.dp
+            )
+            .padding(4.dp)
     ) {
-        AlarmEditorTab.entries.forEach { tab ->
-            val isSelected = selectedTab == tab
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val tabWidth = maxWidth / tabs.size
+            val indicatorOffset by animateDpAsState(
+                targetValue = tabWidth * selectedTab.ordinal,
+                animationSpec = FalarmyMotion.SnappyDpSpring,
+                label = "editorTabIndicator"
+            )
+
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                        else Color.Transparent
+                    .offset(x = indicatorOffset)
+                    .width(tabWidth)
+                    .fillMaxHeight()
+                    .frostedGlass(
+                        shape = RoundedCornerShape(15.dp),
+                        fillAlpha = 0.86f,
+                        shadowElevation = 2.dp,
+                        borderWidth = 1.dp,
+                        accentTint = MaterialTheme.colorScheme.primaryContainer
                     )
-                    .semantics(mergeDescendants = true) {
-                        this.selected = isSelected
-                        role = Role.Tab
+            )
+
+            Row(modifier = Modifier.fillMaxSize()) {
+                tabs.forEach { tab ->
+                    val isSelected = selectedTab == tab
+                    val interaction = remember { MutableInteractionSource() }
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = FalarmyMotion.ColorCrossfadeTween,
+                        label = "editorTabTextColor"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .snappyPressScale(interaction, pressedScale = 0.93f)
+                            .clip(RoundedCornerShape(15.dp))
+                            .semantics(mergeDescendants = true) {
+                                this.selected = isSelected
+                                role = Role.Tab
+                            }
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null,
+                                onClick = { onSelectTab(tab) }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = contentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    .clickable { onSelectTab(tab) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = tab.label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                }
             }
         }
     }
@@ -1826,8 +1894,11 @@ private fun AlarmTimeClockCard(
                     modifier = Modifier
                         .width(58.dp)
                         .height(88.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .frostedGlass(
+                            shape = RoundedCornerShape(22.dp),
+                            fillAlpha = 0.50f,
+                            shadowElevation = 5.dp
+                        )
                         .padding(4.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
@@ -1890,8 +1961,12 @@ private fun TimeDigitTile(
     Box(
         modifier = Modifier
             .size(width = 104.dp, height = 88.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(containerColor)
+            .frostedGlass(
+                shape = RoundedCornerShape(24.dp),
+                fillAlpha = if (fieldState.isFocused) 0.78f else 0.50f,
+                shadowElevation = if (fieldState.isFocused) 8.dp else 5.dp,
+                accentTint = if (fieldState.isFocused) MaterialTheme.colorScheme.primaryContainer else null
+            )
             .semantics {
                 contentDescription = unitLabel.replaceFirstChar { it.uppercase() }
                 stateDescription = "Tap to type or drag up and down to adjust"
@@ -2185,7 +2260,7 @@ private fun CoverPhotoMessageSection(
             Text(
                 text = errorText,
                 style = MaterialTheme.typography.bodySmall,
-                color = DestructiveRed
+                color = MaterialTheme.colorScheme.error
             )
         }
 
@@ -2373,7 +2448,7 @@ private fun AlarmSoundPickerDialog(
                                 Icon(
                                     imageVector = if (isDefaultPreviewing) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
                                     contentDescription = if (isDefaultPreviewing) "Stop preview" else "Preview default alarm sound",
-                                    tint = if (isDefaultPreviewing) DestructiveRed else MaterialTheme.colorScheme.primary
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -2419,7 +2494,7 @@ private fun AlarmSoundPickerDialog(
                         Text(
                             text = errorText,
                             style = MaterialTheme.typography.bodySmall,
-                            color = DestructiveRed
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
 
@@ -2501,7 +2576,7 @@ private fun AlarmSoundPickerDialog(
                                     Icon(
                                         imageVector = if (isTrackPreviewing) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
                                         contentDescription = if (isTrackPreviewing) "Stop preview" else "Preview ${track.title}",
-                                        tint = if (isTrackPreviewing) DestructiveRed else MaterialTheme.colorScheme.primary
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
                                 IconButton(
@@ -2599,7 +2674,7 @@ private fun AlarmSoundPickerDialog(
                                     Icon(
                                         imageVector = if (isTrackPreviewing) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
                                         contentDescription = if (isTrackPreviewing) "Stop preview" else "Preview ${track.title}",
-                                        tint = if (isTrackPreviewing) DestructiveRed else MaterialTheme.colorScheme.primary
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
@@ -2622,34 +2697,24 @@ private fun AlarmSoundPickerDialog(
     }
 
     trackPendingDelete?.let { pendingTrack ->
-        AlertDialog(
-            onDismissRequest = { trackPendingDelete = null },
-            title = { Text("Delete custom tune?") },
-            text = {
-                Text("\"${pendingTrack.title}\" will be permanently deleted. Any alarms using it will remove it and fall back to your remaining sounds or the default alarm tone.")
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        trackPendingDelete = null
-                        haptics.buttonClick()
-                        if (isPlaying && previewingUri == pendingTrack.uriToken) {
-                            onStopPreview()
-                            previewingUri = null
-                        }
-                        selectedUris.remove(pendingTrack.uriToken)
-                        onDeleteCustomTrack(pendingTrack.uriToken)
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = DestructiveRed)
-                ) {
-                    Text("Delete")
+        FalarmyConfirmDialog(
+            title = "Delete custom tune?",
+            message = "\"${pendingTrack.title}\" will be permanently deleted. Any alarms using it will remove it and fall back to your remaining sounds or the default alarm tone.",
+            confirmLabel = "Delete",
+            dismissLabel = "Cancel",
+            icon = Icons.Outlined.DeleteOutline,
+            isDestructiveConfirm = true,
+            onConfirm = {
+                trackPendingDelete = null
+                haptics.buttonClick()
+                if (isPlaying && previewingUri == pendingTrack.uriToken) {
+                    onStopPreview()
+                    previewingUri = null
                 }
+                selectedUris.remove(pendingTrack.uriToken)
+                onDeleteCustomTrack(pendingTrack.uriToken)
             },
-            dismissButton = {
-                TextButton(onClick = { trackPendingDelete = null }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { trackPendingDelete = null }
         )
     }
 }

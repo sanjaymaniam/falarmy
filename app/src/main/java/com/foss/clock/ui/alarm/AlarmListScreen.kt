@@ -1,5 +1,7 @@
 package com.foss.clock.ui.alarm
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -73,9 +75,10 @@ import com.foss.clock.domain.alarm.PreflightChecker
 import com.foss.clock.domain.alarm.PreflightStatus
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.MissionRunner
-import com.foss.clock.ui.theme.DestructiveRed
+import com.foss.clock.ui.theme.FalarmyButtons
 import com.foss.clock.ui.theme.FalarmyMotion
 import com.foss.clock.ui.theme.LocalIsDarkTheme
+import com.foss.clock.ui.theme.frostedGlass
 import com.foss.clock.ui.theme.snappyPressScale
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -128,34 +131,34 @@ fun AlarmListScreen(
             ),
             actions = {
                 val addInteraction = remember { MutableInteractionSource() }
-                Surface(
-                    onClick = {
-                        container.haptics.buttonClick()
-                        editingAlarm = null
-                        showEditor = true
-                    },
-                    interactionSource = addInteraction,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+                Box(
                     modifier = Modifier
-                        .padding(end = 12.dp)
+                        .padding(end = 14.dp)
                         .size(44.dp)
-                        .snappyPressScale(addInteraction, pressedScale = 0.90f)
-                        .shadow(
-                            elevation = 3.dp,
+                        .snappyPressScale(addInteraction, pressedScale = 0.88f)
+                        .frostedGlass(
                             shape = CircleShape,
-                            ambientColor = Color.Black.copy(alpha = 0.08f),
-                            spotColor = Color.Black.copy(alpha = 0.10f)
+                            fillAlpha = 0.68f,
+                            shadowElevation = 5.dp,
+                            borderWidth = 1.dp
                         )
+                        .clickable(
+                            interactionSource = addInteraction,
+                            indication = null,
+                            onClick = {
+                                container.haptics.buttonClick()
+                                editingAlarm = null
+                                showEditor = true
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.Add,
-                            contentDescription = "Add alarm",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = "Add alarm",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
         )
@@ -181,12 +184,16 @@ fun AlarmListScreen(
                             .padding(bottom = 2.dp),
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)
+                        Box(
+                            modifier = Modifier.frostedGlass(
+                                shape = CircleShape,
+                                fillAlpha = 0.60f,
+                                shadowElevation = 4.dp,
+                                borderWidth = 1.dp
+                            )
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -329,15 +336,17 @@ fun AlarmListScreen(
     alarmPendingDelete?.let { alarm ->
         val formattedTime = formatAlarmTime(alarm.hour, alarm.minute, use24Hour)
         Dialog(onDismissRequest = { alarmPendingDelete = null }) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .frostedGlass(
+                        shape = RoundedCornerShape(28.dp),
+                        fillAlpha = 0.86f,
+                        shadowElevation = 10.dp
+                    )
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -346,13 +355,13 @@ fun AlarmListScreen(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(DestructiveRed.copy(alpha = 0.14f)),
+                                .background(MaterialTheme.colorScheme.errorContainer),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Delete,
                                 contentDescription = null,
-                                tint = DestructiveRed,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -420,17 +429,13 @@ fun AlarmListScreen(
                                     alarmDao.delete(alarm)
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = DestructiveRed,
-                                contentColor = Color.White
-                            ),
+                            colors = FalarmyButtons.destructiveSolidColors(),
                             modifier = Modifier.weight(1f)
                         ) {
                             Text("Delete")
                         }
                     }
                 }
-            }
         }
     }
 
@@ -472,17 +477,21 @@ private fun PreflightBanner(
     onGrantExactAlarms: () -> Unit,
     onGrantBatteryUnrestricted: () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .frostedGlass(
+                shape = RoundedCornerShape(26.dp),
+                fillAlpha = 0.56f,
+                shadowElevation = 0.dp
+            )
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Outlined.WarningAmber,
                     contentDescription = null,
-                    tint = DestructiveRed
+                    tint = MaterialTheme.colorScheme.error
                 )
                 Text(
                     text = "Action Required for Lock-Screen Alarms",
@@ -504,10 +513,7 @@ private fun PreflightBanner(
                 if (!status.canUseFullScreenIntent) {
                     Button(
                         onClick = onGrantFullScreenIntent,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = DestructiveRed,
-                            contentColor = Color.White
-                        ),
+                        colors = FalarmyButtons.destructiveTonalColors(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Allow Full-Screen Intents")
@@ -591,20 +597,31 @@ private fun AlarmCard(
     }
 
     val interactionSource = remember { MutableInteractionSource() }
-    val isDark = LocalIsDarkTheme.current
-    val cardColor = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (alarm.isEnabled) 0.96f else 0.70f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (alarm.isEnabled) 0.94f else 0.65f)
-    }
+    val fillAlpha by animateFloatAsState(
+        targetValue = if (alarm.isEnabled) 0.66f else 0.38f,
+        animationSpec = FalarmyMotion.SnappyFloatSpring,
+        label = "alarmCardGlassAlpha"
+    )
+    val timeColor by animateColorAsState(
+        targetValue = if (alarm.isEnabled) {
+            MaterialTheme.colorScheme.onSurface
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.50f)
+        },
+        animationSpec = FalarmyMotion.ColorCrossfadeTween,
+        label = "alarmTimeColor"
+    )
 
-    Card(
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = cardColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .snappyPressScale(interactionSource)
+            .snappyPressScale(interactionSource, pressedScale = 0.96f)
+            .frostedGlass(
+                shape = RoundedCornerShape(28.dp),
+                fillAlpha = fillAlpha,
+                shadowElevation = 0.dp,
+                borderWidth = 1.dp
+            )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
     ) {
         Row(
@@ -621,11 +638,7 @@ private fun AlarmCard(
                         fontSize = 42.sp,
                         fontWeight = FontWeight.Light,
                         letterSpacing = (-1.2).sp,
-                        color = if (alarm.isEnabled) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.50f)
-                        },
+                        color = timeColor,
                         fontFeatureSettings = "tnum"
                     )
                 )
@@ -745,12 +758,12 @@ private fun AlarmCard(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("Delete", color = DestructiveRed) },
+                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Outlined.Delete,
                                     contentDescription = null,
-                                    tint = DestructiveRed
+                                    tint = MaterialTheme.colorScheme.error
                                 )
                             },
                             onClick = {

@@ -8,18 +8,30 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -82,7 +94,10 @@ import com.foss.clock.data.db.AlarmEntity
 import com.foss.clock.domain.alarm.BundledAlarmSounds
 import com.foss.clock.domain.alarm.PreflightChecker
 import com.foss.clock.ui.theme.AccentPreset
+import com.foss.clock.ui.theme.FalarmyMotion
 import com.foss.clock.ui.theme.ThemeMode
+import com.foss.clock.ui.theme.frostedGlass
+import com.foss.clock.ui.theme.snappyPressScale
 import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -184,7 +199,8 @@ fun SettingsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
     ) {
         Column(
             modifier = Modifier
@@ -208,89 +224,182 @@ fun SettingsSheet(
                 TextButton(onClick = onDismiss) { Text("Done") }
             }
 
-            PrimaryTabRow(
-                selectedTabIndex = selectedTab.ordinal,
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            ) {
-                SettingsTab.entries.forEach { tab ->
-                    Tab(
-                        selected = selectedTab == tab,
-                        onClick = {
-                            container.haptics.buttonClick()
-                            selectedTab = tab
-                        },
-                        text = { Text(tab.label) },
-                        selectedContentColor = MaterialTheme.colorScheme.primary,
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            // Frosted sliding pill tab bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp)
+                    .height(44.dp)
+                    .frostedGlass(
+                        shape = RoundedCornerShape(18.dp),
+                        fillAlpha = 0.46f,
+                        shadowElevation = 2.dp
                     )
+                    .padding(4.dp)
+            ) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val tabs = SettingsTab.entries
+                    val tabWidth = maxWidth / tabs.size
+                    val indicatorOffset by animateDpAsState(
+                        targetValue = tabWidth * selectedTab.ordinal,
+                        animationSpec = FalarmyMotion.SnappyDpSpring,
+                        label = "settingsTabIndicator"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .offset(x = indicatorOffset)
+                            .width(tabWidth)
+                            .fillMaxHeight()
+                            .frostedGlass(
+                                shape = RoundedCornerShape(14.dp),
+                                fillAlpha = 0.86f,
+                                shadowElevation = 1.dp,
+                                accentTint = MaterialTheme.colorScheme.primaryContainer
+                            )
+                    )
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        tabs.forEach { tab ->
+                            val isSelected = selectedTab == tab
+                            val interaction = remember { MutableInteractionSource() }
+                            val textColor by animateColorAsState(
+                                targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                animationSpec = FalarmyMotion.ColorCrossfadeTween,
+                                label = "settingsTabText"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .snappyPressScale(interaction, pressedScale = 0.93f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable(
+                                        interactionSource = interaction,
+                                        indication = null,
+                                        onClick = {
+                                            container.haptics.buttonClick()
+                                            selectedTab = tab
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = tab.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = textColor
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            key(selectedTab) {
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    val forward = targetState.ordinal > initialState.ordinal
+                    (slideInHorizontally(animationSpec = FalarmyMotion.TabSlideInTween) { width ->
+                        if (forward) width / 10 else -width / 10
+                    } + fadeIn(animationSpec = FalarmyMotion.QuickFadeInTween)) togetherWith
+                        (slideOutHorizontally(animationSpec = FalarmyMotion.TabSlideOutTween) { width ->
+                            if (forward) -width / 14 else width / 14
+                        } + fadeOut(animationSpec = FalarmyMotion.QuickFadeOutTween))
+                },
+                label = "settingsTabTransition",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) { currentTab ->
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
+                        .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                when (selectedTab) {
+                when (currentTab) {
                     SettingsTab.GENERAL -> {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Theme", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
-                            Row(
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                    .padding(4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    .height(48.dp)
+                                    .frostedGlass(
+                                        shape = RoundedCornerShape(18.dp),
+                                        fillAlpha = 0.48f,
+                                        shadowElevation = 0.dp
+                                    )
+                                    .padding(4.dp)
                             ) {
-                                ThemeMode.entries.forEach { mode ->
-                                    val isSelected = mode == selectedThemeMode
-                                    val icon = when (mode) {
-                                        ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
-                                        ThemeMode.LIGHT -> Icons.Outlined.LightMode
-                                        ThemeMode.DARK -> Icons.Outlined.DarkMode
-                                    }
-                                    Row(
+                                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                                    val modes = ThemeMode.entries
+                                    val segWidth = maxWidth / modes.size
+                                    val segOffset by animateDpAsState(
+                                        targetValue = segWidth * selectedThemeMode.ordinal,
+                                        animationSpec = FalarmyMotion.SnappyDpSpring,
+                                        label = "themeModeIndicator"
+                                    )
+                                    Box(
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(
-                                                if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+                                            .offset(x = segOffset)
+                                            .width(segWidth)
+                                            .fillMaxHeight()
+                                            .frostedGlass(
+                                                shape = RoundedCornerShape(14.dp),
+                                                fillAlpha = 0.90f,
+                                                shadowElevation = 0.dp,
+                                                accentTint = MaterialTheme.colorScheme.primary
                                             )
-                                            .clickable {
-                                                container.haptics.buttonClick()
-                                                scope.launch { prefs.setThemeModeName(mode.name) }
+                                    )
+                                    Row(modifier = Modifier.fillMaxSize()) {
+                                        modes.forEach { mode ->
+                                            val isSelected = mode == selectedThemeMode
+                                            val interaction = remember { MutableInteractionSource() }
+                                            val icon = when (mode) {
+                                                ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
+                                                ThemeMode.LIGHT -> Icons.Outlined.LightMode
+                                                ThemeMode.DARK -> Icons.Outlined.DarkMode
                                             }
-                                            .padding(vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = icon,
-                                            contentDescription = null,
-                                            tint = if (isSelected) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = mode.label,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (isSelected) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            val fgColor by animateColorAsState(
+                                                targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                animationSpec = FalarmyMotion.ColorCrossfadeTween,
+                                                label = "themeModeFg"
+                                            )
+                                            Row(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
+                                                    .snappyPressScale(interaction, pressedScale = 0.93f)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .clickable(
+                                                        interactionSource = interaction,
+                                                        indication = null,
+                                                        onClick = {
+                                                            container.haptics.buttonClick()
+                                                            scope.launch { prefs.setThemeModeName(mode.name) }
+                                                        }
+                                                    ),
+                                                horizontalArrangement = Arrangement.Center,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    imageVector = icon,
+                                                    contentDescription = null,
+                                                    tint = fgColor,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = mode.label,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = fgColor
+                                                )
                                             }
-                                        )
+                                        }
                                     }
                                 }
                             }
@@ -538,12 +647,28 @@ fun SettingsSheet(
     }
 
     if (showAudioCredits) {
-        AlertDialog(
-            onDismissRequest = { showAudioCredits = false },
-            title = { Text("Audio Credits") },
-            text = {
+        Dialog(onDismissRequest = { showAudioCredits = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .frostedGlass(
+                        shape = RoundedCornerShape(30.dp),
+                        fillAlpha = 0.88f,
+                        shadowElevation = 14.dp
+                    )
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = "Audio Credits",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
                 Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     BundledAlarmSounds.tracks.forEach { track ->
@@ -566,11 +691,15 @@ fun SettingsSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAudioCredits = false }) { Text("Close") }
+                Button(
+                    onClick = { showAudioCredits = false },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) { Text("Close") }
             }
-        )
+        }
     }
 
     if (showPowerGuardSetup) {

@@ -38,7 +38,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.foss.clock.domain.alarm.MissionAudioMode
 import com.foss.clock.domain.alarm.MissionAudioState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import com.foss.clock.ui.theme.DestructiveRed
+import com.foss.clock.ui.theme.FalarmyMotion
+import com.foss.clock.ui.theme.frostedGlass
+import com.foss.clock.ui.theme.snappyPressScale
 
 /**
  * Compact pill button in the mission header for the optional 10-second focus mute.
@@ -93,18 +98,25 @@ fun MissionMutePill(
         else -> Icons.AutoMirrored.Outlined.VolumeUp
     }
 
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(containerColor)
-            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+            .snappyPressScale(interactionSource, pressedScale = 0.92f)
+            .frostedGlass(
+                shape = CircleShape,
+                fillAlpha = if (state.isMuted) 0.72f else 0.52f,
+                shadowElevation = 0.dp,
+                accentTint = if (state.isMuted) MaterialTheme.colorScheme.primaryContainer else null
+            )
             .alpha(if (clickable) 1f else 0.7f)
             .clickable(
+                interactionSource = interactionSource,
+                indication = null,
                 enabled = clickable,
                 role = Role.Button,
                 onClick = onToggleMute
             )
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 13.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {

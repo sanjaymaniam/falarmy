@@ -12,8 +12,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -39,7 +42,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -83,6 +87,7 @@ import com.foss.clock.ui.theme.FalarmyMotion
 import com.foss.clock.ui.theme.FalarmyTheme
 import com.foss.clock.ui.theme.LocalIsDarkTheme
 import com.foss.clock.ui.theme.ThemeMode
+import com.foss.clock.ui.theme.frostedGlass
 import com.foss.clock.ui.theme.snappyPressScale
 import com.foss.clock.ui.timer.TimerScreen
 
@@ -196,7 +201,9 @@ private fun FalarmyRoot(initialTab: Int = 0) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    AtmosphericBackground {
+    AtmosphericBackground(
+        orbShiftProgress = if (selectedTab == 0) 0f else 1f
+    ) {
         Scaffold(
             containerColor = Color.Transparent,
             bottomBar = {
@@ -219,12 +226,15 @@ private fun FalarmyRoot(initialTab: Int = 0) {
                 targetState = selectedTab,
                 transitionSpec = {
                     val forward = targetState > initialState
-                    (slideInHorizontally(animationSpec = FalarmyMotion.TabSlideTween) { width ->
-                        if (forward) width / 8 else -width / 8
-                    } + fadeIn(animationSpec = FalarmyMotion.QuickFadeTween)) togetherWith
-                        (slideOutHorizontally(animationSpec = FalarmyMotion.TabSlideTween) { width ->
-                            if (forward) -width / 10 else width / 10
-                        } + fadeOut(animationSpec = FalarmyMotion.QuickFadeTween))
+                    (slideInHorizontally(animationSpec = FalarmyMotion.TabSlideInTween) { width ->
+                        if (forward) width / 10 else -width / 10
+                    } + scaleIn(
+                        initialScale = 0.985f,
+                        animationSpec = FalarmyMotion.SnappyFloatSpring
+                    ) + fadeIn(animationSpec = FalarmyMotion.QuickFadeInTween)) togetherWith
+                        (slideOutHorizontally(animationSpec = FalarmyMotion.TabSlideOutTween) { width ->
+                            if (forward) -width / 14 else width / 14
+                        } + fadeOut(animationSpec = FalarmyMotion.QuickFadeOutTween))
                 },
                 label = "mainTabTransition",
                 modifier = Modifier.fillMaxSize()
@@ -281,11 +291,6 @@ private fun FalarmyBottomBar(
     }
 
     val settingsInteraction = remember { MutableInteractionSource() }
-    val settingsButtonColor = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
 
     Row(
         modifier = Modifier
@@ -295,19 +300,18 @@ private fun FalarmyBottomBar(
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Floating accent capsule with smoothly sliding white pill indicator
+        // Floating frosted accent capsule with smoothly sliding white pill indicator
         Box(
             modifier = Modifier
                 .weight(1f)
                 .height(62.dp)
-                .shadow(
-                    elevation = if (isDark) 10.dp else 8.dp,
+                .frostedGlass(
                     shape = CircleShape,
-                    ambientColor = Color.Black.copy(alpha = 0.14f),
-                    spotColor = Color.Black.copy(alpha = 0.16f)
+                    fillAlpha = 0.86f,
+                    shadowElevation = if (isDark) 12.dp else 10.dp,
+                    borderWidth = 1.dp,
+                    accentTint = pillColor
                 )
-                .clip(CircleShape)
-                .background(pillColor)
                 .padding(5.dp)
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -323,6 +327,12 @@ private fun FalarmyBottomBar(
                         .offset(x = indicatorOffset)
                         .width(tabWidth)
                         .fillMaxHeight()
+                        .shadow(
+                            elevation = 4.dp,
+                            shape = CircleShape,
+                            ambientColor = Color.Black.copy(alpha = 0.12f),
+                            spotColor = Color.Black.copy(alpha = 0.14f)
+                        )
                         .clip(CircleShape)
                         .background(activeIndicatorColor)
                 )
@@ -350,30 +360,31 @@ private fun FalarmyBottomBar(
             }
         }
 
-        // Detached rounded-square tonal menu/settings button
-        Surface(
-            onClick = onOpenSettings,
-            interactionSource = settingsInteraction,
-            shape = RoundedCornerShape(22.dp),
-            color = settingsButtonColor,
+        // Detached frosted rounded-square tonal menu/settings button
+        Box(
             modifier = Modifier
                 .size(62.dp)
-                .snappyPressScale(settingsInteraction, pressedScale = 0.92f)
-                .shadow(
-                    elevation = if (isDark) 8.dp else 6.dp,
+                .snappyPressScale(settingsInteraction, pressedScale = 0.90f)
+                .frostedGlass(
                     shape = RoundedCornerShape(22.dp),
-                    ambientColor = Color.Black.copy(alpha = 0.10f),
-                    spotColor = Color.Black.copy(alpha = 0.12f)
+                    fillAlpha = 0.72f,
+                    shadowElevation = if (isDark) 10.dp else 8.dp,
+                    borderWidth = 1.dp,
+                    accentTint = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else Color(0xFFEBE7DC)
                 )
+                .clickable(
+                    interactionSource = settingsInteraction,
+                    indication = null,
+                    onClick = onOpenSettings
+                ),
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Outlined.Menu,
-                    contentDescription = "Settings",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.Outlined.Settings,
+                contentDescription = "Settings",
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }
@@ -391,16 +402,19 @@ private fun FloatingTabItem(
     val interactionSource = remember { MutableInteractionSource() }
     val contentColor by animateColorAsState(
         targetValue = if (selected) activeColor else inactiveColor,
-        animationSpec = androidx.compose.animation.core.tween(
-            durationMillis = FalarmyMotion.FastDurationMillis
-        ),
+        animationSpec = FalarmyMotion.ColorCrossfadeTween,
         label = "floatingTabContentColor"
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.08f else 0.96f,
+        animationSpec = FalarmyMotion.PopScaleSpring,
+        label = "floatingTabIconScale"
     )
 
     Row(
         modifier = modifier
             .fillMaxHeight()
-            .snappyPressScale(interactionSource, pressedScale = 0.94f)
+            .snappyPressScale(interactionSource, pressedScale = 0.92f)
             .clip(CircleShape)
             .clickable(
                 interactionSource = interactionSource,
@@ -414,7 +428,12 @@ private fun FloatingTabItem(
             imageVector = icon,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier
+                .size(20.dp)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                }
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(

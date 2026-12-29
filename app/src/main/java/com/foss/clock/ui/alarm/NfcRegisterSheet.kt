@@ -43,6 +43,7 @@ import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.NfcMatcher
 import com.foss.clock.domain.mission.findActivity
 import com.foss.clock.ui.theme.PixelHaptics
+import com.foss.clock.ui.theme.frostedGlass
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,7 +87,8 @@ fun NfcRegisterSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
     ) {
         Column(
             modifier = Modifier
@@ -126,8 +128,11 @@ fun NfcRegisterSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .frostedGlass(
+                        shape = RoundedCornerShape(20.dp),
+                        fillAlpha = 0.54f,
+                        shadowElevation = 0.dp
+                    )
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

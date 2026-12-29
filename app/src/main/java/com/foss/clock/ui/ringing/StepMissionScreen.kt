@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.foss.clock.domain.mission.MissionConfig
 import com.foss.clock.domain.mission.StepTracker
+import com.foss.clock.ui.theme.FalarmyMotion
 import com.foss.clock.ui.theme.PixelHaptics
 
 @Composable
@@ -78,7 +79,7 @@ fun StepMissionScreen(
 
     val progress by animateFloatAsState(
         targetValue = (currentSteps.toFloat() / targetSteps.toFloat()).coerceIn(0f, 1f),
-        animationSpec = tween(200),
+        animationSpec = FalarmyMotion.SnappyFloatSpring,
         label = "step_progress"
     )
     val accentColor = MaterialTheme.colorScheme.primary

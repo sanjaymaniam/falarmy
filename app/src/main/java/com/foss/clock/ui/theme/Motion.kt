@@ -1,7 +1,6 @@
 package com.foss.clock.ui.theme
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -10,54 +9,85 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 
 /**
- * Shared snappy, fluid motion tokens tuned for crisp 60/120Hz responsiveness.
+ * Shared ultra-snappy motion tokens: steep ease-out curves and high-stiffness springs
+ * so ~80% of motion completes immediately without floaty tails or lag.
  */
 object FalarmyMotion {
-    const val FastDurationMillis = 160
-    const val TabDurationMillis = 210
+    const val ExitDurationMillis = 70
+    const val FastDurationMillis = 105
+    const val TabDurationMillis = 140
+
+    /** Crisp exponential ease-out: instant launch, silky lock-in. */
+    val SnappyEaseOut = CubicBezierEasing(0.16f, 1.0f, 0.3f, 1.0f)
+
+    /** Fast linear-ish exit so outgoing content never smears. */
+    val SnappyExitEase = CubicBezierEasing(0.4f, 0.0f, 1.0f, 1.0f)
 
     val SnappyFloatSpring = spring<Float>(
-        dampingRatio = 0.82f,
-        stiffness = 620f
+        dampingRatio = 0.80f,
+        stiffness = 1600f
     )
 
     val SnappyDpSpring = spring<Dp>(
         dampingRatio = 0.84f,
-        stiffness = 560f
+        stiffness = 1500f
     )
 
     val SnappyOffsetSpring = spring<IntOffset>(
         dampingRatio = 0.86f,
-        stiffness = 580f
+        stiffness = 1400f
     )
 
-    val QuickFadeTween = tween<Float>(
+    val ColorCrossfadeTween = tween<Color>(
         durationMillis = FastDurationMillis,
-        easing = FastOutSlowInEasing
+        easing = SnappyEaseOut
     )
 
-    val TabSlideTween = tween<IntOffset>(
+    val QuickFadeInTween = tween<Float>(
+        durationMillis = FastDurationMillis,
+        easing = SnappyEaseOut
+    )
+
+    val QuickFadeOutTween = tween<Float>(
+        durationMillis = ExitDurationMillis,
+        easing = SnappyExitEase
+    )
+
+    val QuickFadeTween = QuickFadeInTween
+
+    val TabSlideInTween = tween<IntOffset>(
         durationMillis = TabDurationMillis,
-        easing = FastOutSlowInEasing
+        easing = SnappyEaseOut
+    )
+
+    val TabSlideOutTween = tween<IntOffset>(
+        durationMillis = ExitDurationMillis + 25,
+        easing = SnappyExitEase
     )
 
     val PopScaleSpring = spring<Float>(
-        dampingRatio = 0.72f,
-        stiffness = Spring.StiffnessMedium
+        dampingRatio = 0.68f,
+        stiffness = 1200f
+    )
+
+    val OrbDriftSpring = spring<Float>(
+        dampingRatio = 0.90f,
+        stiffness = 420f
     )
 }
 
 /**
- * Applies a subtle, snappy scale-down press response driven by an existing [InteractionSource].
+ * Applies an instantaneous, snappy scale-down press response driven by an [InteractionSource].
  */
 fun Modifier.snappyPressScale(
     interactionSource: InteractionSource,
-    pressedScale: Float = 0.965f
+    pressedScale: Float = 0.955f
 ): Modifier = composed {
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
