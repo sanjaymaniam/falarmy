@@ -30,7 +30,7 @@ Most mission-based alarm apps lock essential wake-up tools behind subscriptions,
 - **Chained Missions to Dismiss:** Combine **Math** (Easy / Medium / Hard), **Step Count**, and **NFC** tag scanning in sequence—the alarm keeps ringing until every mission is completed.
 - **Anti-Oversleep Safeguards:** **Wake-Up Check** (`1m`–`15m` later) re-rings if you don't tap **I'm Awake** within 60 seconds, and **Power-Off Guard** blocks the system power menu while an alarm is ringing.
 - **Zero Subscriptions, Ads, or Tracking:** 100% offline with zero telemetry, zero Google Play Services, and no paywalled missions.
-- **Built for Reliability:** Exact alarm scheduling, Direct Boot support, true-black OLED UI, and one-tap **Test Alarm** / mission previews before bed.
+- **Built for Reliability:** Exact alarm scheduling, Direct Boot support, atmospheric frosted-glass UI, and a full-screen **Preview Alarm** / **Test Alarm** before bed.
 
 <table>
   <tr>
@@ -57,19 +57,20 @@ Most mission-based alarm apps lock essential wake-up tools behind subscriptions,
 
 - **Missions & Anti-Oversleep**
   - **Chained Missions:** Stack multiple **Math**, **Step Count**, and **NFC** missions on a single alarm
-  - **Live Mission Preview:** Test any mission directly from the editor before saving
-  - **Wake-Up Check:** Optional follow-up notification (`1m`–`15m`) that re-rings if not confirmed within 60 seconds
+  - **Full-Screen Preview Alarm:** Preview the ringing screen—including cover photo, custom message, tune, and missions—directly from the editor before saving
+  - **Wake-Up Check:** Optional follow-up notification (`1m`, `3m`, `5m`, `10m`, or `15m` after dismiss) with sound that re-rings if **I'm Awake** isn't tapped within 60 seconds
   - **Power-Off Guard:** Optional Accessibility Service that dismisses the power menu while an alarm is actively ringing
 - **Alarms & Audio**
-  - **Flexible Scheduling:** Repeating or one-time alarms, 12h/24h support, weekday/weekend presets, custom labels, and **Skip next occurrence**
-  - **Audio Controls:** Custom volume, gradual volume ramp, and **Test Alarm** anytime
+  - **Flexible Scheduling:** Repeating or one-time alarms, 12h/24h support, weekday/weekend presets, custom labels, **Skip next occurrence**, and a snooze overlay that prevents disabling snoozed alarms
+  - **Audio Controls:** Custom volume, gradual volume ramp, optional **lower volume on touch** (`0%`–`100%` slider with 15s mission countdown), **Read Current Time Aloud** (TTS), and **Test Alarm** anytime
   - **Custom & Randomized Sounds:** Bundled Creative Commons tracks, custom audio file import, and **Multi-select & Random** playback so you don't habituate to one tone
+  - **Personalization:** Optional custom cover photo and wake-up message on the ringing screen
 - **One UI-Inspired Timer** *(built because the Pixel timer lacks a repeat/restart button)*
-  - **Quick Setup:** Scroll-wheel duration picker and one-tap preset circles (Coffee, Tea, Journal)
-  - **Active Timer Controls:** Circular progress ring, exact completion time, `+1:00` quick-add, tap-to-label, multiple concurrent timers, and a one-tap **Restart** button on completion
+  - **Quick Setup:** Scroll-wheel duration picker and one-tap circular presets (seeded with `10m`, `15m`, and `30m`, customizable with labels)
+  - **Active Timer Controls:** Circular progress ring, exact completion time, `+1:00` quick-add, tap-to-label, multiple concurrent timers, an optional floating **Mini Timer** overlay, and a one-tap **Restart** button on completion
 - **Design & Privacy**
-  - **Material 3 UI:** True-black OLED dark mode, Pixel haptics, and Jetpack Compose UI
-  - **Offline & Resilient:** Device Protected Storage (Direct Boot), JSON backup, zero network permissions/telemetry
+  - **Material 3 Atmospheric UI:** Frosted-glass surfaces over shifting sky gradients (System, Light, and Dark modes), 7 accent presets (default **Mint**, plus Dynamic, Ochre, Lilac, Sky, Coral, and Amber), snappy spring motion, Pixel haptics, and Jetpack Compose UI
+  - **Offline & Resilient:** Device Protected Storage (Direct Boot), JSON backup/restore, zero network permissions/telemetry
 
 <details>
 <summary>More screenshots (Alarm Editor &amp; Timer)</summary>
@@ -116,6 +117,8 @@ On first launch, Falarmy prompts you to grant the standard Android permissions n
 - **Notifications** — display active alarm and timer foreground notifications
 - **Exact Alarms** — fire alarms at the exact scheduled minute
 - **Battery Unrestricted** — prevent the system from deferring background alarm/timer execution
+
+Additional permissions are only requested when you use optional features: **Activity Recognition** (Step Count mission), **NFC** (NFC tag mission), and **Display over other apps** (floating Mini Timer overlay).
 
 ### Power-Off Guard (Optional)
 Power-Off Guard uses an Accessibility Service (`PowerMenuGuardService`) to dismiss the system power menu while an alarm is actively ringing.
@@ -174,8 +177,8 @@ Tap **Set up Power-Off Guard** in the app and follow the 3-step guide:
 - `com.foss.clock.app` — `ClockApplication`, manual `AppContainer`, Direct Boot storage helper
 - `com.foss.clock.data` — Room database (Device Protected Storage), DataStore preferences, JSON backup serializer
 - `com.foss.clock.domain` — Alarm scheduling, mission configs/runner, monotonic timer engine
-- `com.foss.clock.service` — `AlarmForegroundService`, `TimerForegroundService`, `AlarmReceiver`, `BootReceiver`
-- `com.foss.clock.ui` — True-Black OLED Material 3 theme, Pixel haptics, Alarm/Ringing/Timer Compose UI
+- `com.foss.clock.service` — `AlarmForegroundService`, `TimerForegroundService`, `AlarmReceiver`, `TimerReceiver`, `BootReceiver`, `PowerMenuGuardService`, `PowerMenuGuardController`
+- `com.foss.clock.ui` — Atmospheric Material 3 theme with frosted glass, snappy motion tokens, Pixel haptics, and Alarm/Ringing/Timer Compose UI
 
 ## Audio Credits
 
