@@ -67,6 +67,6 @@ enum class AccentPreset(
 
     companion object {
         fun fromName(name: String?): AccentPreset =
-            entries.firstOrNull { it.name == name } ?: OCHRE
+            entries.firstOrNull { it.name == name } ?: MINT
     }
 }

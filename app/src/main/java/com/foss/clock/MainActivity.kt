@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val accentName by userPreferences.accentColorName.collectAsStateWithLifecycle(
-                initialValue = "OCHRE"
+                initialValue = "MINT"
             )
             val themeModeName by userPreferences.themeModeName.collectAsStateWithLifecycle(
                 initialValue = "SYSTEM"

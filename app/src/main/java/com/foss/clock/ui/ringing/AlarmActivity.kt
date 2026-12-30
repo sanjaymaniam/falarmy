@@ -117,7 +117,7 @@ class AlarmActivity : ComponentActivity() {
 
         setContent {
             val prefs = (application as ClockApplication).container.userPreferences
-            val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "OCHRE")
+            val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "MINT")
             val themeModeName by prefs.themeModeName.collectAsStateWithLifecycle(initialValue = "SYSTEM")
             val themeMode = ThemeMode.fromName(themeModeName)
             val isDark = when (themeMode) {

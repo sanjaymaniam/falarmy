@@ -27,7 +27,7 @@ val LocalIsDarkTheme = staticCompositionLocalOf { false }
 @Composable
 fun FalarmyTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    accentPreset: AccentPreset = AccentPreset.OCHRE,
+    accentPreset: AccentPreset = AccentPreset.MINT,
     content: @Composable () -> Unit
 ) {
     val darkTheme = when (themeMode) {

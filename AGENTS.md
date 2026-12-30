@@ -18,7 +18,7 @@ description: Falarmy Android UI, build/deploy, workflow, and alarm behavior guar
 ### Atmospheric Background & Palette (`Theme.kt`, `Color.kt`)
 - Use `AtmosphericBackground(orbShiftProgress = ...)` as the root canvas for full-screen views (main tabs, `AlarmEditorSheet`, `AlarmActivity`) instead of flat opaque backgrounds.
 - Shift `orbShiftProgress` smoothly with active tab/mode state (e.g., `0f`/`1f` for main tabs, `selectedTab.ordinal / 2f` for editor tabs) so luminous radial orbs drift subtly behind frosted surfaces.
-- Default accent preset is **Ochre** (`"OCHRE"`), matching the warm earth-tone floating bottom bar aesthetic, while keeping `DYNAMIC`, `LILAC`, `SKY`, `MINT`, `CORAL`, and `AMBER` selectable in Settings.
+- Default accent preset is **Mint** (`"MINT"`), while keeping `DYNAMIC`, `OCHRE`, `LILAC`, `SKY`, `CORAL`, and `AMBER` selectable in Settings.
 - Keep `TopAppBar` backgrounds `Color.Transparent` so the atmospheric gradient flows uninterrupted beneath the status bar and header.
 
 ### Frosted Glass Surfaces (`Glass.kt`)

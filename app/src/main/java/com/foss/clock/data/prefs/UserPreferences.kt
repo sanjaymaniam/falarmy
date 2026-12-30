@@ -31,7 +31,7 @@ class UserPreferences(deviceProtectedContext: Context) {
     }
 
     val accentColorName: Flow<String> = dataStore.data.map { prefs ->
-        prefs[KEY_ACCENT_COLOR_NAME] ?: if (prefs[KEY_USE_DYNAMIC_COLOR] == true) "DYNAMIC" else "OCHRE"
+        prefs[KEY_ACCENT_COLOR_NAME] ?: if (prefs[KEY_USE_DYNAMIC_COLOR] == true) "DYNAMIC" else "MINT"
     }
 
     val themeModeName: Flow<String> = dataStore.data.map { prefs ->

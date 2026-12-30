@@ -136,7 +136,7 @@ fun SettingsSheet(
         }
     }
 
-    val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "OCHRE")
+    val accentName by prefs.accentColorName.collectAsStateWithLifecycle(initialValue = "MINT")
     val selectedAccent = AccentPreset.fromName(accentName)
     val themeModeName by prefs.themeModeName.collectAsStateWithLifecycle(initialValue = "SYSTEM")
     val selectedThemeMode = ThemeMode.fromName(themeModeName)
