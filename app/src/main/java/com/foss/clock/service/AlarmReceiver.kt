@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.PowerManager
 import com.foss.clock.R
 import com.foss.clock.app.ClockApplication
@@ -93,7 +95,17 @@ class AlarmReceiver : BroadcastReceiver() {
 
     private fun showWakeUpCheckNotification(context: Context, alarmId: Long) {
         val nm = context.getSystemService(NotificationManager::class.java)
+        // Remove the legacy silent channel so existing installs don't show duplicates
+        if (nm.getNotificationChannel(LEGACY_WAKE_UP_CHANNEL_ID) != null) {
+            nm.deleteNotificationChannel(LEGACY_WAKE_UP_CHANNEL_ID)
+        }
         if (nm.getNotificationChannel(WAKE_UP_CHANNEL_ID) == null) {
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
             val channel = NotificationChannel(
                 WAKE_UP_CHANNEL_ID,
                 "Wake-Up Check",
@@ -101,7 +113,8 @@ class AlarmReceiver : BroadcastReceiver() {
             ).apply {
                 description = "Post-dismissal confirmation to ensure you are awake"
                 enableVibration(true)
-                setSound(null, null)
+                setSound(soundUri, audioAttributes)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
             nm.createNotificationChannel(channel)
         }
@@ -122,6 +135,7 @@ class AlarmReceiver : BroadcastReceiver() {
             .setContentTitle("Are you awake?")
             .setContentText("Tap within 60 seconds or the alarm will ring again.")
             .setCategory(Notification.CATEGORY_ALARM)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(confirmPendingIntent)
             .addAction(
@@ -148,7 +162,8 @@ class AlarmReceiver : BroadcastReceiver() {
 
         private const val WAKE_LOCK_TIMEOUT_MS = 15_000L
         private const val WAKE_UP_TIMEOUT_MS = 60_000L
-        private const val WAKE_UP_CHANNEL_ID = "wake_up_check"
+        private const val LEGACY_WAKE_UP_CHANNEL_ID = "wake_up_check"
+        private const val WAKE_UP_CHANNEL_ID = "wake_up_check_v2"
         private const val WAKE_UP_NOTIFICATION_OFFSET = 50_000
     }
 }
